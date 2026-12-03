@@ -944,7 +944,7 @@ async function pageRecette(id) {
   // « Adapter les quantités » : le convertisseur s'ouvre avec cette recette
   racine.querySelector("[data-convertir]")?.addEventListener("click", () => {
     try {
-      sessionStorage.setItem("convertir-recette", JSON.stringify({ titre: r.titre, portions: r.portions ?? null, ingredients: r.ingredients }));
+      sessionStorage.setItem("convertir-recette", JSON.stringify({ carnetId, id: r.id, titre: r.titre, portions: r.portions ?? null, ingredients: r.ingredients }));
     } catch { /* stockage indisponible : le convertisseur s'ouvre vide */ }
   });
 
