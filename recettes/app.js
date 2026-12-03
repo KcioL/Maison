@@ -18,7 +18,7 @@ const TITRE = "Carnet de recettes";   // nom par défaut (chacun renomme son car
 /* ========================================================= */
 
 import { affiche } from "../commun/nouveautes.js";
-import { lireCaptures, analyserTexte } from "./import.js";
+import { lireCaptures, analyserTexte, PORTIONS } from "./import.js";
 import { detecterLangue, traduireLignes, LANGUES } from "./traduction.js";
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
@@ -51,6 +51,10 @@ let scrollAccueil = 0;
 /* ---------- Intercalaires ----------
    Ceux proposés d'office ; on peut en créer d'autres depuis une recette. */
 const INTERCALAIRES = ["Sucré", "Salé", "Entrée", "Plat", "Dessert", "Protéiné", "Diet", "Apéro", "Petit-déj"];
+// nombre de personnes : entier de 1 à 100, ou null
+const lirePortions = (v) => { const n = parseInt(v, 10); return n >= 1 && n <= 100 ? n : null; };
+// « Pour 4 personnes », « Makes 5 », « 6 parts », « Serves 2-4 » -> 4, 5, 6, 4
+const nombreDePortions = (t) => { const m = String(t || "").match(/(\d+)/); return m ? lirePortions(m[1]) : null; };
 const categoriesDe = (r) => (Array.isArray(r?.categories) ? r.categories : []);
 // les intercalaires du carnet : ceux d'office, puis ceux créés (dans l'ordre d'apparition)
 function intercalairesDu(recettes) {
@@ -207,6 +211,42 @@ const requeteRecettes = () => query(recettesCol(), orderBy("creeLe", "desc"));
 const versListe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const empreinte = (liste) => JSON.stringify(liste.map((r) => [r.id, r.modifieLe?.seconds ?? 0, r.miniature?.length ?? 0]));
 
+/* Avant, le nombre de personnes trouvé sur une capture partait dans les notes.
+   On le reprend : la ligne quitte les notes et remplit « Pour combien de personnes ».
+   Une seule fois par carnet et par visite ; si l'enregistrement échoue, on réessaiera la prochaine fois. */
+const portionsReprises = new Set();
+function lignePortions(l) {
+  const t = l.trim();
+  if (!t || t.length > 60) return null;
+  if (/^pour\s+\d+$/i.test(t)) return nombreDePortions(t);            // « Pour 5 » (traduit de « Makes 5 »)
+  return PORTIONS.test(t) ? nombreDePortions(t.match(PORTIONS)[0]) : null;
+}
+function reprendrePortionsDesNotes(liste) {
+  if (!carnetId || portionsReprises.has(carnetId)) return;
+  portionsReprises.add(carnetId);
+  const aCorriger = [];
+  for (const r of liste) {
+    if (r.portions || !r.notes) continue;
+    const lignes = String(r.notes).split("\n");
+    const i = lignes.findIndex((l) => lignePortions(l));
+    if (i < 0) continue;
+    const portions = lignePortions(lignes[i]);
+    lignes.splice(i, 1);
+    const notes = lignes.join("\n").trim() || null;
+    aCorriger.push([r, portions, notes]);
+  }
+  if (!aCorriger.length) return;
+  const pour = carnetId;
+  const lot = writeBatch(db);
+  aCorriger.forEach(([r, portions, notes]) => lot.update(doc(collection(db, "carnets", pour, "recettes"), r.id), { portions, notes }));
+  lot.commit()
+    .then(() => {
+      aCorriger.forEach(([r, portions, notes]) => { r.portions = portions; r.notes = notes; });
+      if (pour === carnetId) toast(`👥 Nombre de personnes repris des notes pour ${aCorriger.length} recette${aCorriger.length > 1 ? "s" : ""}`);
+    })
+    .catch((err) => { console.warn("Reprise du nombre de personnes :", err); portionsReprises.delete(pour); });
+}
+
 async function chargerRecettes({ forcer = false } = {}) {
   if (recettesCache && !forcer) return recettesCache;
   if (!forcer) {
@@ -215,6 +255,7 @@ async function chargerRecettes({ forcer = false } = {}) {
       const enCache = await getDocsFromCache(requeteRecettes());
       if (!enCache.empty) {
         recettesCache = versListe(enCache);
+        reprendrePortionsDesNotes(recettesCache);
         actualiserEnArrierePlan();
         return recettesCache;
       }
@@ -222,6 +263,7 @@ async function chargerRecettes({ forcer = false } = {}) {
   }
   // 2. sinon (première ouverture), on attend le serveur
   recettesCache = versListe(await getDocs(requeteRecettes()));
+  reprendrePortionsDesNotes(recettesCache);
   return recettesCache;
 }
 
@@ -298,7 +340,7 @@ async function copierRecettes(liste, cibleId, progression = () => {}) {
     }
     await setDoc(cible, {
       titre: r.titre, ingredients: r.ingredients || [], etapes: r.etapes || [],
-      source: r.source ?? null, notes: r.notes ?? null, categories: categoriesDe(r),
+      source: r.source ?? null, notes: r.notes ?? null, portions: r.portions ?? null, categories: categoriesDe(r),
       photos: ids, miniature: ids.length ? (r.miniature ?? null) : null,
       creeLe: serverTimestamp(), modifieLe: serverTimestamp(),
     });
@@ -845,6 +887,10 @@ async function pageRecette(id) {
     <header class="titre-bloc seyes avec-marge ${couleur}">
       <div class="titre-bloc-inner">
         <h1 class="titre-recette">${esc(r.titre)}</h1>
+        <p class="portions-recette">
+          ${r.portions ? `🍽️ Pour <b>${r.portions}</b> personne${r.portions > 1 ? "s" : ""}` : ""}
+          ${r.ingredients.length ? `<a class="etiquette" href="#/convertisseur" data-convertir>⚖️ Adapter les quantités</a>` : ""}
+        </p>
         ${categoriesDe(r).length
           ? `<p class="etiquettes">${categoriesDe(r).map((c) => `<a class="etiquette" href="${lien("")}" data-aller-intercalaire="${esc(c)}">🔖 ${esc(c)}</a>`).join("")}</p>`
           : ""}
@@ -895,6 +941,12 @@ async function pageRecette(id) {
     </main>`;
 
   $id("copier-recette")?.addEventListener("click", () => ficheCopier([r]));
+  // « Adapter les quantités » : le convertisseur s'ouvre avec cette recette
+  racine.querySelector("[data-convertir]")?.addEventListener("click", () => {
+    try {
+      sessionStorage.setItem("convertir-recette", JSON.stringify({ titre: r.titre, portions: r.portions ?? null, ingredients: r.ingredients }));
+    } catch { /* stockage indisponible : le convertisseur s'ouvre vide */ }
+  });
 
   $id("supprimer-recette").addEventListener("click", async (e) => {
     if (!confirm(`Supprimer « ${r.titre} » ? Cette action est définitive.`)) return;
@@ -995,6 +1047,17 @@ async function pageFormulaire(id = null) {
       </div>
 
       <div class="champ">
+        <label for="portions">Pour combien de personnes ?</label>
+        <div class="pas-portions">
+          <button type="button" class="btn btn-clair" data-portions="-1" aria-label="Une personne de moins">−</button>
+          <input id="portions" type="number" min="1" max="100" inputmode="numeric" value="${r?.portions ?? ""}" placeholder="4">
+          <button type="button" class="btn btn-clair" data-portions="1" aria-label="Une personne de plus">+</button>
+          <span class="aide">personnes</span>
+        </div>
+        <p class="aide">Le convertisseur s'en sert pour adapter les quantités.</p>
+      </div>
+
+      <div class="champ">
         <span class="label">Intercalaires</span>
         <p class="aide">Où ranger la recette dans le carnet. Tu peux en choisir plusieurs.</p>
         <div class="puces-intercalaires" id="choix-intercalaires"></div>
@@ -1070,6 +1133,12 @@ async function pageFormulaire(id = null) {
     dessinerIntercalaires();
   };
   $id("ajouter-intercalaire").addEventListener("click", ajouterIntercalaire);
+  // nombre de personnes : − / +
+  racine.querySelectorAll("[data-portions]").forEach((b) => b.addEventListener("click", () => {
+    const champ = $id("portions");
+    const n = lirePortions(champ.value) || (Number(b.dataset.portions) > 0 ? 3 : 5);
+    champ.value = Math.min(100, Math.max(1, n + Number(b.dataset.portions)));
+  }));
   $id("nouvel-intercalaire").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); ajouterIntercalaire(); }
   });
@@ -1114,7 +1183,9 @@ async function pageFormulaire(id = null) {
     if (a.titre && !$id("titre").value.trim()) { $id("titre").value = a.titre.slice(0, 200); $id("titre").classList.add("vient-d-etre-rempli"); }
     completer("ingredients", a.ingredients);
     completer("etapes", a.etapes);
-    const infos = [a.portions, a.nutrition].filter(Boolean).join("\n");
+    const nb = nombreDePortions(a.portions);
+    if (nb && !$id("portions").value) { $id("portions").value = nb; $id("portions").classList.add("vient-d-etre-rempli"); }
+    const infos = [nb ? "" : a.portions, a.nutrition].filter(Boolean).join("\n");
     if (infos && !$id("notes").value.includes(infos)) $id("notes").value = ($id("notes").value.trim() ? $id("notes").value.trim() + "\n" : "") + infos;
     const pluriel = (n, m) => `${n} ${m}${n > 1 ? "s" : ""}`;
     const nbIng = a.ingredients.filter((x) => !/^—.*—$/.test(x)).length;
@@ -1333,6 +1404,7 @@ async function pageFormulaire(id = null) {
         etapes: lignes($id("etapes").value, { numeros: true }),
         source: sourceBrute || null,
         notes: $id("notes").value.trim() || null,
+        portions: lirePortions($id("portions").value),
         categories: [...choisis].slice(0, 12),
         photos: photos.map((p) => p.id),
         miniature,

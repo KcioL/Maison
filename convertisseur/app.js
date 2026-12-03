@@ -288,7 +288,7 @@ async function chargerRecettes(cid) {
     const q = query(collection(db, "carnets", cid, "recettes"), orderBy("titre"));
     let snap;
     try { snap = await getDocsFromCache(q); if (snap.empty) throw 0; } catch { snap = await getDocs(q); }
-    S.recettes[cid] = snap.docs.map(d => ({ id: d.id, titre: d.data().titre, ingredients: d.data().ingredients || [] }));
+    S.recettes[cid] = snap.docs.map(d => ({ id: d.id, titre: d.data().titre, ingredients: d.data().ingredients || [], portions: d.data().portions ?? null }));
     return S.recettes[cid];
 }
 
@@ -319,12 +319,7 @@ function brancher() {
         } else if (t.id === "cv-recette" && t.value) {
             const rec = (S.recettes[zone.querySelector("#cv-carnet").value] || []).find(x => x.id === t.value);
             if (!rec) return;
-            S.portions.texte = rec.ingredients.join("\n");
-            const ta = zone.querySelector("#cv-texte"); ta.value = S.portions.texte;
-            S.portions.source = rec.titre;
-            zone.querySelector("#cv-source").textContent = `Recette : ${rec.titre}`;
-            majPortions();
-            toast(`Ingrédients de « ${rec.titre} » chargés.`);
+            chargerRecette(rec);
         }
     });
     zone.addEventListener("click", async (e) => {
@@ -357,10 +352,29 @@ export function demarrer(conteneur, outilsCoquille) {
     ecouterMesPartages("carnets", (liste) => { S.carnets = liste; S.recettes = {}; if (S.onglet === "portions") remplirCarnets(); });
 }
 
+// Met une recette dans le convertisseur : ses ingrédients, et « Recette pour » = son nombre de personnes
+function chargerRecette(rec) {
+    S.portions.texte = (rec.ingredients || []).filter(x => !/^—.*—$/.test(String(x).trim())).join("\n");
+    S.portions.source = rec.titre;
+    S.portions.facteur = null;
+    if (rec.portions) S.portions.de = rec.portions;
+    if (S.onglet !== "portions") return;
+    rendre();
+    const pour = rec.portions ? `${rec.portions} personne${rec.portions > 1 ? "s" : ""}` : null;
+    zone.querySelector("#cv-source").textContent = `Recette : ${rec.titre}${pour ? ` (pour ${pour})` : ""}`;
+    toast(pour ? `« ${rec.titre} » : recette pour ${pour}. Choisis pour combien tu veux la faire.`
+        : `« ${rec.titre} » chargée. Elle n'indique pas pour combien de personnes : règle « Recette pour ».`);
+    if (matchMedia("(pointer: fine)").matches) zone.querySelector("#cv-a")?.focus();
+}
+
 export function afficher(chemin = "") {
     const onglet = ["mesures", "moule"].includes(chemin) ? chemin : "portions";
     outils.titre("Convertisseur · Maison");
-    if (onglet !== S.onglet || !zone.innerHTML) { S.onglet = onglet; rendre(); }
+    // arrivée depuis une recette (« Adapter les quantités »)
+    let venue = null;
+    try { venue = JSON.parse(sessionStorage.getItem("convertir-recette") || "null"); sessionStorage.removeItem("convertir-recette"); } catch { }
+    if (onglet !== S.onglet || !zone.innerHTML || venue) { S.onglet = onglet; rendre(); }
+    if (venue && onglet === "portions") chargerRecette(venue);
 }
 
 // pour les tests

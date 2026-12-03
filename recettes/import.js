@@ -91,7 +91,8 @@ const sansAccents = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCas
 
 const TITRE_ING = /^(?:les\s+|mes\s+|the\s+)?ingr[eé]dients?\b|^(?:il\s+)?(?:te|vous|nous)\s+faut\b|^liste\s+(?:des\s+)?courses\b|^you(?:'ll)?\s+need\b/i;
 const TITRE_ETAPES = /^(?:la\s+)?(?:pr[eé]paration|[eé]tapes?|instructions?|m[eé]thode|method|directions?|steps?|r[eé]alisation|d[eé]roul[eé]|comment\s+(?:la\s+)?faire|how\s+to\s+make|recette)\b/i;
-const PORTIONS = /(?:pour\s+)?\d+\s*(?:à|-)?\s*\d*\s*(?:personnes?|pers\.?|parts?|portions?|servings?)\b|\b(?:makes|serves)\s+\d+(?:\s*-\s*\d+)?/i;
+// « Pour 4 personnes », « 6 parts », « 4 pers. », « Portions : 4 », « Nombre de personnes : 6 », « Serves 2-4 »
+export const PORTIONS = /(?:pour\s+)?\d+\s*(?:à|-)?\s*\d*\s*(?:personnes?|pers\b\.?|parts?|portions?|couverts?|servings?|people)\b|\b(?:makes|serves|yields?)\s*:?\s*\d+(?:\s*-\s*\d+)?|\b(?:portions?|nombre\s+de\s+(?:personnes|parts|portions)|nb\.?\s+(?:de\s+)?(?:personnes|pers\.?|parts)|servings?|yield)\s*:?\s*(?:pour\s+)?\d+/i;
 const NB = String.raw`(?:\d+(?:[.,/]\d+)?|[½¼¾⅓⅔⅛]|une?|deux|trois|quatre|cinq|six|sept|huit|dix|douze|quelques|demi|one|two|three|four|five|six|half)`;
 const QTE = new RegExp(String.raw`^${NB}(?=[\s\dgkmlc½¼¾]|$)`, "i");
 const UNITE = /\d\s?(?:g|gr|kg|mg|ml|cl|dl|l|oz|lbs?)\b|\b(?:c\.?\s?à\s?[sc]|cs|cc|cuill[eè]res?|tasses?|pinc[eé]es?|sachets?|tranches?|gousses?|bo[iî]tes?|pots?|verres?|filets?|brins?|feuilles?|poign[eé]es?|noix|zestes?|tsps?|tbsps?|teaspoons?|tablespoons?|cups?|cloves?|slices?|pinch|handful|scoops?|cans?)\b/i;

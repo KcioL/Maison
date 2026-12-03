@@ -637,6 +637,13 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 }
 .vue-recettes .liste-ingredients .ing-groupe:first-child{ margin-top: 0; }
 
+/* ---------- Nombre de personnes ---------- */
+.vue-recettes .portions-recette{ display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .5rem 0 0; font-weight: 600; color: var(--encre); }
+.vue-recettes .portions-recette:empty{ display: none; }
+.vue-recettes .pas-portions{ display: flex; align-items: center; gap: .5rem; }
+.vue-recettes .pas-portions input{ width: 5.5rem; text-align: center; font-weight: 800; }
+.vue-recettes .pas-portions .btn{ min-width: 46px; padding-inline: 0; font-size: 1.3rem; }
+
 /* ---------- Remplir automatiquement ---------- */
 .vue-recettes .import-auto{
   margin: 0 0 1.5rem; padding: 1rem 1.1rem;

@@ -17,10 +17,6 @@
 //                                      rappelLe : rappel mis dans l'agenda du téléphone (AAAA-MM-JJTHH:MM)
 //   vehicules/{id}/historique/{id}     date, km, titre, details, cout, lieu, entretienId
 //   vehicules/{id}/donnees/photo       data (photo réduite en data URL, facultative)
-//   vehicules/{id}/boitiers/{uid}      boîtiers GPS qui ajoutent les km tout seuls :
-//                                      nom, seq, km (total ajouté), creeLe, derniereMaj, version
-//   appairages/{code}                  code d'association d'un boîtier (vehiculeId, ownerId,
-//                                      creeLe, expire, boitierUid), effacé une fois associé
 // ==========================================
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
@@ -28,8 +24,7 @@ import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
 import { esc, toast, ouvrirFeuille, confirmer } from "../commun/ui.js";
 import { ficheRappel } from "../commun/rappel.js";
 import {
-    collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch,
-    getDoc, query, where, deleteField
+    collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch
 } from "../commun/firestore.js";
 import { TYPES, typeDe, ENTRETIENS, CAPACITES, PLANS, plansPour, planDe, sourcePlan, SOURCE_GENERIQUE, entretiensReconnus } from "./modeles.js";
 
@@ -38,15 +33,14 @@ const FICHE_VIDE = () => ({ type: null, marque: "", modele: "", annee: null, imm
 const S = {
     vid: null, fiche: FICHE_VIDE(), ficheChargee: false, photo: null,
     entretiens: [], entretiensCharges: false, historique: [], historiqueCharge: false,
-    boitiers: [], arrets: [], onglet: "entretiens"
+    arrets: [], onglet: "entretiens"
 };
 
 const ref = {
     fiche: (v = S.vid) => doc(db, "vehicules", v, "donnees", "fiche"),
     photo: (v = S.vid) => doc(db, "vehicules", v, "donnees", "photo"),
     entretiens: (v = S.vid) => collection(db, "vehicules", v, "entretiens"),
-    historique: (v = S.vid) => collection(db, "vehicules", v, "historique"),
-    boitiers: (v = S.vid) => collection(db, "vehicules", v, "boitiers")
+    historique: (v = S.vid) => collection(db, "vehicules", v, "historique")
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -140,7 +134,7 @@ function rendre() {
             </div>
             <button type="button" class="ga-km" data-action="km" title="Mettre à jour le kilométrage">
                 <span class="ga-etiquette">Compteur</span><b>${km(f.km)}</b>
-                <span class="muet petit">${f.kmLe ? `le ${dateCourte(f.kmLe)}` : "à indiquer"}${S.boitiers.length ? ` · <span title="Mis à jour par le boîtier GPS">📡 auto</span>` : ""} · ✏️</span>
+                <span class="muet petit">${f.kmLe ? `le ${dateCourte(f.kmLe)}` : "à indiquer"} · ✏️</span>
             </button>
             ${alertes.length ? `<p class="ga-resume ${nbRetard ? "retard" : "bientot"}">${nbRetard ? `⚠️ ${nbRetard} entretien${nbRetard > 1 ? "s" : ""} en retard` : ""}${nbRetard && nbBientot ? " · " : ""}${nbBientot ? `⏳ ${nbBientot} bientôt` : ""}</p>`
                 : S.entretiens.length ? `<p class="ga-resume ok">✓ Tout est à jour</p>` : ""}
@@ -249,108 +243,7 @@ function pageFiche() {
                 <button type="button" class="ga-puce" data-cap-rapide="">+ Autre</button>
             </div>
         </section>
-        ${blocBoitiers()}
     </div>`;
-}
-
-// ---------- Boîtiers GPS (ajoutent les km au compteur tout seuls) ----------
-const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const estProprio = () => sel.courant()?.ownerId === compte.uid;
-
-function blocBoitiers() {
-    const proprio = estProprio();
-    return `<section class="widget ga-bloc ga-large">
-        <h2 class="widget-title">📡 Boîtier GPS</h2>
-        <p class="muet petit">Un boîtier caché dans le véhicule compte les kilomètres au GPS et les ajoute au compteur quand il retrouve le Wi-Fi. Il n'envoie jamais de position.</p>
-        ${S.fiche.km == null && (S.boitiers.length || proprio) ? `<p class="ga-avert">⚠️ Indique d'abord le kilométrage du compteur : le boîtier ajoute les km à partir de cette valeur.</p>` : ""}
-        ${S.boitiers.length ? `<ul class="ga-boitiers">${S.boitiers.map(b => `<li class="ga-boitier" data-id="${esc(b.id)}">
-            <div><b>${esc(b.nom)}</b>
-                <span class="muet petit">${b.derniereMaj ? `dernier contact ${esc(dateHeure(b.derniereMaj))}` : "en attente du premier envoi"} · ${km(b.km)} ajoutés${b.version ? ` · v${b.version}` : ""}</span></div>
-            ${proprio ? `<button type="button" class="ga-icone" data-action="retirer-boitier" aria-label="Retirer ${esc(b.nom)}" title="Retirer">🗑️</button>` : ""}
-        </li>`).join("")}</ul>` : ""}
-        ${proprio ? `<button type="button" class="ga-bouton ${S.boitiers.length ? "" : "principal"}" data-action="associer-boitier">+ Associer un boîtier</button>`
-            : `<p class="muet petit">Seul le propriétaire du véhicule peut associer un boîtier.</p>`}
-    </section>`;
-}
-
-// Code de 6 caractères sans 0/O ni 1/I (faciles à confondre)
-function nouveauCode() {
-    const lettres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", n = crypto.getRandomValues(new Uint8Array(6));
-    return Array.from(n, x => lettres[x % lettres.length]).join("");
-}
-
-async function associerBoitier() {
-    const vid = S.vid, code = nouveauCode(), expire = Date.now() + 15 * 60000;
-    const refCode = doc(db, "appairages", code);
-    try {
-        await setDoc(refCode, { vehiculeId: vid, ownerId: compte.uid, creeLe: Date.now(), expire, boitierUid: null });
-    } catch (e) { console.error(e); toast("Impossible de créer le code. Réessaie."); return; }
-    let arreter = () => { }, fini = false;
-    const f = ouvrirFeuille({
-        titre: "Associer un boîtier",
-        quandFerme: () => { arreter(); if (!fini) deleteDoc(refCode).catch(() => { }); }
-    });
-    f.corps.innerHTML = `<div class="ga-form ga-appairage">
-        <ol class="ga-etapes">
-            <li>Allume le boîtier près de ta box (ou appuie sur RESET puis sur BOOT pendant que la LED clignote).</li>
-            <li>Sur ce téléphone, connecte-toi au Wi-Fi <b>Kilometrage-…</b> : une page s'ouvre.</li>
-            <li>Choisis ton Wi-Fi, tape son mot de passe et ce code :</li>
-        </ol>
-        <p class="ga-code">${code}</p>
-        <p class="muet petit ga-attente">En attente du boîtier… Le code est valable 15 minutes. Garde cette page ouverte.</p>
-    </div>`;
-    arreter = onSnapshot(refCode, async (snap) => {
-        if (fini || !snap.exists()) return;
-        const d = snap.data();
-        if (!d.boitierUid) return;
-        fini = true; arreter();
-        f.corps.querySelector(".ga-attente").textContent = "Boîtier détecté, activation…";
-        try { await finaliserAppairage(code, d); f.fermer(); toast("📡 Boîtier associé ! Il ajoutera les km à chaque retour au Wi-Fi."); }
-        catch (e) { console.error(e); f.corps.querySelector(".ga-attente").textContent = "L'activation a échoué. Recharge la page : elle sera reprise automatiquement."; }
-    }, (e) => console.error(e));
-    setTimeout(() => { if (!fini) f.corps.querySelector(".ga-attente")?.replaceChildren("Code expiré : ferme et recommence."); }, expire - Date.now());
-}
-
-// Ajoute le boîtier aux membres du véhicule, crée sa fiche, puis efface le code
-async function finaliserAppairage(code, d) {
-    const refV = doc(db, "vehicules", d.vehiculeId), v = await getDoc(refV);
-    if (!v.exists() || v.data().ownerId !== compte.uid) return;
-    const uidB = d.boitierUid;
-    if (!(v.data().memberIds || []).includes(uidB)) {
-        await updateDoc(refV, { memberIds: [...v.data().memberIds, uidB], ["members." + uidB]: "boitier-gps" });
-    }
-    const refB = doc(db, "vehicules", d.vehiculeId, "boitiers", uidB);
-    if (!(await getDoc(refB)).exists()) {
-        const n = S.vid === d.vehiculeId ? S.boitiers.length + 1 : 1;
-        await setDoc(refB, { nom: n > 1 ? `Boîtier GPS ${n}` : "Boîtier GPS", seq: 0, km: 0, creeLe: Date.now(), derniereMaj: null, version: 0 });
-    }
-    await deleteDoc(doc(db, "appairages", code));
-}
-
-// Au chargement : termine une association commencée (page fermée trop tôt) et efface les codes expirés
-let appairagesVerifies = false;
-async function reprendreAppairages() {
-    if (appairagesVerifies || !compte.uid) return;
-    appairagesVerifies = true;
-    try {
-        const snap = await getDocs(query(collection(db, "appairages"), where("ownerId", "==", compte.uid)));
-        for (const s of snap.docs) {
-            const d = s.data();
-            if (d.boitierUid) await finaliserAppairage(s.id, d);
-            else if (d.expire < Date.now()) await deleteDoc(s.ref);
-        }
-    } catch (e) { console.warn("Appairages :", e); }
-}
-
-async function retirerBoitier(uidB) {
-    const b = S.boitiers.find(x => x.id === uidB); if (!b) return;
-    if (!await confirmer({ titre: `Retirer « ${b.nom} » ?`, message: "Il n'ajoutera plus de km. Pour le réutiliser, il faudra l'associer à nouveau.", bouton: "Retirer", danger: true })) return;
-    const v = sel.courant();
-    try {
-        await deleteDoc(doc(ref.boitiers(), uidB));
-        if ((v.memberIds || []).includes(uidB)) await updateDoc(doc(db, "vehicules", v.id), { memberIds: v.memberIds.filter(x => x !== uidB), ["members." + uidB]: deleteField() });
-        toast("Boîtier retiré.");
-    } catch (e) { console.error(e); toast("Impossible de retirer le boîtier."); }
 }
 
 function pageHistorique() {
@@ -755,7 +648,7 @@ function fichePhoto() {
 }
 
 async function viderVehicule(vid) {
-    for (const col of [ref.entretiens(vid), ref.historique(vid), ref.boitiers(vid)]) {
+    for (const col of [ref.entretiens(vid), ref.historique(vid)]) {
         const snap = await getDocs(col);
         for (let i = 0; i < snap.docs.length; i += 400) {
             const lot = writeBatch(db);
@@ -778,8 +671,6 @@ function brancher() {
         else if (b.dataset.type) { await enregistrerFiche({ type: b.dataset.type }); }
         else if (a === "km") ficheKm();
         else if (a === "photo") fichePhoto();
-        else if (a === "associer-boitier") associerBoitier();
-        else if (a === "retirer-boitier") retirerBoitier(b.closest(".ga-boitier").dataset.id);
         else if (a === "modeles") ajouterModeles();
         else if (a === "plans") fichePlans();
         else if (b.dataset.plan) fichePlan(planDe(b.dataset.plan));
@@ -846,28 +737,17 @@ function ouvrir(vehicule) {
     const vid = vehicule?.id || null;
     if (vid === S.vid) { if (!saisieEnCours()) rendre(); return; }
     S.arrets.forEach(f => f()); S.arrets = [];
-    Object.assign(S, { vid, photo: null, fiche: FICHE_VIDE(), ficheChargee: false, entretiens: [], entretiensCharges: false, historique: [], historiqueCharge: false, boitiers: [] });
+    Object.assign(S, { vid, photo: null, fiche: FICHE_VIDE(), ficheChargee: false, entretiens: [], entretiensCharges: false, historique: [], historiqueCharge: false });
     rendre();
     if (!vid) return;
-    reprendreAppairages();
     const valable = () => vid === S.vid;
-    S.arrets.push(ecouterAvecReessai((ko) => onSnapshot(ref.boitiers(vid), snap => {
-        if (!valable()) return;
-        S.boitiers = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.creeLe || 0) - (b.creeLe || 0));
-        if (!saisieEnCours()) rendre();
-    }, ko), valable));
     // la fiche : pas de redessin pendant une saisie
     S.arrets.push(ecouterAvecReessai((ko) => onSnapshot(ref.fiche(vid), snap => {
         if (!valable()) return;
         const d = snap.exists() ? snap.data() : {};
         const premier = !S.ficheChargee;
         S.ficheChargee = true;
-        if (!premier && (minuteurFiche || saisieEnCours())) {
-            // pendant une saisie, on garde quand même le compteur à jour (le boîtier GPS peut
-            // l'avoir augmenté) pour ne pas l'écraser avec l'ancienne valeur en enregistrant
-            S.fiche.km = d.km ?? null; S.fiche.kmLe = d.kmLe ?? null;
-            return;
-        }
+        if (!premier && (minuteurFiche || saisieEnCours())) return;
         S.fiche = { ...FICHE_VIDE(), ...d, capacites: (d.capacites || []).map(c => ({ ...c })) };
         rendre();
     }, ko), valable));
