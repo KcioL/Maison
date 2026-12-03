@@ -110,7 +110,8 @@ const S = {
     portions: { de: 4, a: 6, facteur: null, texte: "", source: "" },
     mesures: { quantite: 1, unite: "cup", ingredient: "farine", temp: 180, tempUnite: "c" },
     moule: { de: { forme: "rond", a: 24, b: 24 }, vers: { forme: "rond", a: 28, b: 28 } },
-    carnets: [], recettes: {}
+    carnets: [], recettes: {},
+    choix: { carnet: "", recette: "" }   // carnet et recette choisis : gardés quand la page se redessine
 };
 
 const facteurPortions = () => S.portions.facteur ?? ((S.portions.a || 0) / (S.portions.de || 1));
@@ -282,6 +283,23 @@ function remplirCarnets() {
     const choix = zone.querySelector("#cv-carnet"); if (!choix) return;
     choix.hidden = !S.carnets.length;
     choix.innerHTML = `<option value="">📖 Prendre une recette du carnet…</option>` + S.carnets.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+    // on garde le carnet choisi (et sa liste de recettes) pour pouvoir passer d'une recette à l'autre
+    if (S.choix.carnet && !S.carnets.some(c => c.id === S.choix.carnet)) S.choix = { carnet: "", recette: "" };
+    choix.value = S.choix.carnet;
+    remplirRecettes();
+}
+async function remplirRecettes() {
+    const r = zone.querySelector("#cv-recette"); if (!r) return;
+    const cid = S.choix.carnet;
+    if (!cid) { r.hidden = true; r.innerHTML = ""; return; }
+    r.hidden = false;
+    if (!S.recettes[cid]) r.innerHTML = `<option>Chargement…</option>`;
+    try {
+        const liste = await chargerRecettes(cid);
+        if (cid !== S.choix.carnet || !r.isConnected) return;
+        r.innerHTML = `<option value="">Choisis une recette…</option>` + liste.map(x => `<option value="${esc(x.id)}">${esc(x.titre)}</option>`).join("");
+        r.value = liste.some(x => x.id === S.choix.recette) ? S.choix.recette : "";
+    } catch { if (r.isConnected) r.innerHTML = `<option value="">Impossible de charger les recettes</option>`; }
 }
 async function chargerRecettes(cid) {
     if (S.recettes[cid]) return S.recettes[cid];
@@ -309,16 +327,12 @@ function brancher() {
     zone.addEventListener("change", async (e) => {
         const t = e.target;
         if (t.id === "cv-carnet") {
-            const r = zone.querySelector("#cv-recette");
-            if (!t.value) { r.hidden = true; return; }
-            r.hidden = false; r.innerHTML = `<option>Chargement…</option>`;
-            try {
-                const liste = await chargerRecettes(t.value);
-                r.innerHTML = `<option value="">Choisis une recette…</option>` + liste.map(x => `<option value="${esc(x.id)}">${esc(x.titre)}</option>`).join("");
-            } catch { r.innerHTML = `<option value="">Impossible de charger les recettes</option>`; }
+            S.choix = { carnet: t.value, recette: "" };
+            remplirRecettes();
         } else if (t.id === "cv-recette" && t.value) {
-            const rec = (S.recettes[zone.querySelector("#cv-carnet").value] || []).find(x => x.id === t.value);
+            const rec = (S.recettes[S.choix.carnet] || []).find(x => x.id === t.value);
             if (!rec) return;
+            S.choix.recette = rec.id;
             chargerRecette(rec);
         }
     });
@@ -374,6 +388,7 @@ export function afficher(chemin = "") {
     let venue = null;
     try { venue = JSON.parse(sessionStorage.getItem("convertir-recette") || "null"); sessionStorage.removeItem("convertir-recette"); } catch { }
     if (onglet !== S.onglet || !zone.innerHTML || venue) { S.onglet = onglet; rendre(); }
+    if (venue?.carnetId) S.choix = { carnet: venue.carnetId, recette: venue.id || "" };
     if (venue && onglet === "portions") chargerRecette(venue);
 }
 
