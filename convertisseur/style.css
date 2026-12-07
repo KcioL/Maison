@@ -7,7 +7,7 @@
 .vue-convertisseur .muet{ color: var(--text-muted); }
 .vue-convertisseur .petit{ font-size: 0.85rem; }
 .vue-convertisseur .cv-onglets{
-    display: flex; gap: 0.3rem; max-width: 520px; margin: 0 auto 1.2rem; padding: 0.3rem;
+    display: flex; gap: 0.3rem; max-width: 620px; margin: 0 auto 1.2rem; padding: 0.3rem;
     background: var(--glass); border-radius: 16px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
 .vue-convertisseur .cv-onglet{
@@ -75,11 +75,26 @@
 .vue-convertisseur .cv-gros{ font-size: 3.2rem; font-weight: 800; color: var(--accent); letter-spacing: -1px; line-height: 1; }
 .vue-convertisseur .cv-moule-res .cv-bouton{ align-self: center; }
 
+/* Devises */
+.vue-convertisseur .cv-devises{ display: flex; align-items: flex-end; gap: 0.5rem; }
+.vue-convertisseur .cv-inverser{
+    flex: none; width: 46px; height: 46px; border: 2px solid var(--line); border-radius: 50%;
+    background: var(--card-bg); color: var(--accent); font-size: 1.3rem; font-weight: 800; cursor: pointer; transform: rotate(90deg);
+}
+.vue-convertisseur .cv-inverser:active{ transform: rotate(270deg); transition: transform .2s; }
+.vue-convertisseur .cv-devise-res{ background: var(--field-bg); border-radius: 14px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; text-align: center; }
+.vue-convertisseur .cv-devise-res .cv-gros{ font-size: clamp(2rem, 9vw, 2.8rem); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.vue-convertisseur .cv-devise-de{ font-weight: 700; color: var(--text-muted); }
+.vue-convertisseur .cv-reperes li span{ font-variant-numeric: tabular-nums; }
+
 @media (max-width: 800px) {
     .vue-convertisseur .cv-grille{ grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
     .vue-convertisseur .cv-bloc{ padding: 1.2rem; }
 }
 @media (max-width: 420px) {
-    .vue-convertisseur .cv-onglet{ font-size: 0.85rem; }
+    .vue-convertisseur .cv-devises{ flex-direction: column; align-items: stretch; gap: 0.3rem; }
+    .vue-convertisseur .cv-inverser{ align-self: center; transform: none; margin: 0.1rem 0 -0.2rem; }
+    .vue-convertisseur .cv-inverser:active{ transform: rotate(180deg); }
+    .vue-convertisseur .cv-onglet{ font-size: 0.8rem; padding-inline: 0.2rem; }
     .vue-convertisseur .cv-table, .vue-convertisseur .cv-temp{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

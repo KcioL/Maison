@@ -1,12 +1,13 @@
 // ==========================================
 // CONVERTISSEUR DE RECETTES
 // Appli chargée dans la page principale (voir commun/coquille.js).
-// Trois outils, sans base de données :
+// Quatre outils, sans base de données :
 //   Portions  multiplie les quantités d'une liste d'ingrédients
 //             (collée, ou prise dans un carnet de recettes)
 //   Mesures   cups, cuillères, onces… <-> grammes et millilitres, et °F <-> °C
 //   Moule     adapte une recette à un moule d'une autre taille
-// Pages internes : #/convertisseur, #/convertisseur/mesures, #/convertisseur/moule
+//   Devises   convertit un montant d'une monnaie à une autre (taux du jour)
+// Pages internes : #/convertisseur, #/convertisseur/mesures, #/convertisseur/moule, #/convertisseur/devises
 // ==========================================
 import { db } from "../commun/firebase.js";
 import { ecouterMesPartages } from "../commun/partage.js";
@@ -104,6 +105,9 @@ function convertirLigne(ligne, facteur) {
     return { avant, quantite: q, apres, change: true };
 }
 
+function lireLocal(cle) { try { return JSON.parse(localStorage.getItem(cle) || "null") || {}; } catch { return {}; } }
+function ecrireLocal(cle, v) { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { } }
+
 let racine, outils, zone;
 const S = {
     onglet: "portions",
@@ -111,23 +115,25 @@ const S = {
     mesures: { quantite: 1, unite: "cup", ingredient: "farine", temp: 180, tempUnite: "c" },
     moule: { de: { forme: "rond", a: 24, b: 24 }, vers: { forme: "rond", a: 28, b: 28 } },
     carnets: [], recettes: {},
-    choix: { carnet: "", recette: "" }   // carnet et recette choisis : gardés quand la page se redessine
+    choix: { carnet: "", recette: "" },  // carnet et recette choisis : gardés quand la page se redessine
+    devises: { montant: "100", de: "EUR", vers: "USD", ...lireLocal("cv-devises") }
 };
 
 const facteurPortions = () => S.portions.facteur ?? ((S.portions.a || 0) / (S.portions.de || 1));
 
 // ---------- Rendu ----------
 function rendre() {
-    const onglets = [["portions", "🍽️ Portions"], ["mesures", "⚖️ Mesures"], ["moule", "🥧 Moule"]];
+    const onglets = [["portions", "🍽️ Portions"], ["mesures", "⚖️ Mesures"], ["moule", "🥧 Moule"], ["devises", "💱 Devises"]];
     zone.innerHTML = `
         <header><h1 class="titre-logo"><img src="commun/logos/convertisseur-192.png" alt="" width="48" height="48"> Convertisseur</h1></header>
         <nav class="cv-onglets" aria-label="Outils">
             ${onglets.map(([id, nom]) => `<a href="${outils.lien(id === "portions" ? "" : id)}" class="cv-onglet ${S.onglet === id ? "actif" : ""}" ${S.onglet === id ? 'aria-current="page"' : ""}>${nom}</a>`).join("")}
         </nav>
-        <div class="cv-page">${S.onglet === "mesures" ? pageMesures() : S.onglet === "moule" ? pageMoule() : pagePortions()}</div>`;
+        <div class="cv-page">${S.onglet === "mesures" ? pageMesures() : S.onglet === "moule" ? pageMoule() : S.onglet === "devises" ? pageDevises() : pagePortions()}</div>`;
     if (S.onglet === "portions") { majPortions(); remplirCarnets(); }
     if (S.onglet === "mesures") majMesures();
     if (S.onglet === "moule") majMoule();
+    if (S.onglet === "devises") majDevises();
 }
 
 function pagePortions() {
@@ -278,6 +284,107 @@ function majMoule() {
         <button type="button" class="cv-bouton principal" data-action="vers-portions">Appliquer aux ingrédients →</button>`;
 }
 
+// ---------- Devises ----------
+// Taux de référence du jour (banques centrales, dont la BCE), via Frankfurter : gratuit, sans clé.
+// Ils sont gardés sur l'appareil : la conversion marche aussi hors connexion, avec les derniers taux connus.
+const COURANTES = ["EUR", "USD", "GBP", "CHF", "CAD", "HUF", "JPY", "AUD", "CZK", "PLN", "RON", "SEK", "NOK", "DKK", "MAD", "TND", "TRY", "CNY", "THB"];
+const FRAICHEUR = 6 * 3600 * 1000;   // on redemande les taux au-delà de 6 h
+let TAUX = lireLocal("cv-taux");     // { rates: { EUR: 1, USD: 1.07… }, date: "2026-12-05", recupereLe, source }
+let chargementTaux = null;
+const nomsDevises = (() => { try { return new Intl.DisplayNames(["fr"], { type: "currency" }); } catch { return null; } })();
+const nomDevise = (c) => { const n = nomsDevises?.of(c); return n && n !== c ? n.charAt(0).toUpperCase() + n.slice(1) : c; };
+const drapeau = (c) => c === "EUR" ? "🇪🇺" : /^[A-W][A-Z]/.test(c) ? String.fromCodePoint(...[...c.slice(0, 2)].map(l => 0x1F1E6 + l.charCodeAt(0) - 65)) : "💰";
+const lireMontant = (v) => { const n = parseFloat(String(v).replace(/[\s ]/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+function formatArgent(n, c) {
+    try { return new Intl.NumberFormat("fr-FR", { style: "currency", currency: c, currencyDisplay: "narrowSymbol" }).format(n); }
+    catch { return `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${c}`; }
+}
+const formatTaux = (n) => n.toLocaleString("fr-FR", n >= 1 ? { maximumFractionDigits: 4 } : { maximumSignificantDigits: 4 });
+// les vraies monnaies : pas l'or, l'argent, les cryptos… (mais les francs CFA et Pacifique, oui)
+const estMonnaie = (c) => /^[A-Z]{3}$/.test(c) && (!c.startsWith("X") || ["XOF", "XAF", "XPF", "XCD"].includes(c)) && !["BTC", "ETH"].includes(c);
+
+async function telechargerTaux() {
+    try {
+        const r = await fetch("https://api.frankfurter.dev/v2/rates?base=EUR");
+        if (!r.ok) throw new Error(r.status);
+        const liste = await r.json();
+        const rates = { EUR: 1 }; let date = "";
+        liste.forEach(x => { if (x.rate > 0) rates[x.quote] = x.rate; if (x.date > date) date = x.date; });
+        if (Object.keys(rates).length < 10) throw new Error("liste trop courte");
+        return { rates, date, source: "Frankfurter (banques centrales)" };
+    } catch (e) {
+        // plan B
+        const r = await fetch("https://open.er-api.com/v6/latest/EUR");
+        const d = await r.json();
+        if (d.result !== "success") throw new Error("taux indisponibles");
+        return { rates: d.rates, date: new Date(d.time_last_update_unix * 1000).toISOString().slice(0, 10), source: "ExchangeRate-API" };
+    }
+}
+function chargerTaux({ forcer = false } = {}) {
+    if (!forcer && TAUX.rates && Date.now() - (TAUX.recupereLe || 0) < FRAICHEUR) return;
+    if (chargementTaux) return;
+    S.devises.etat = "chargement"; if (S.onglet === "devises") majInfosTaux();
+    chargementTaux = telechargerTaux()
+        .then(t => { TAUX = { ...t, recupereLe: Date.now() }; ecrireLocal("cv-taux", TAUX); S.devises.etat = ""; if (forcer) toast("Taux à jour ✔"); })
+        .catch(() => { S.devises.etat = "erreur"; })
+        .finally(() => { chargementTaux = null; if (S.onglet === "devises") { if (zone.querySelector("#cv-dde")?.options.length <= 1) rendre(); else majDevises(); } });
+}
+function optionsDevises(choisie) {
+    const codes = Object.keys(TAUX.rates || {}).filter(estMonnaie);
+    if (!codes.includes(choisie)) codes.push(choisie);
+    const opt = (c) => `<option value="${esc(c)}" ${c === choisie ? "selected" : ""}>${drapeau(c)} ${esc(c)} · ${esc(nomDevise(c))}</option>`;
+    const courantes = COURANTES.filter(c => codes.includes(c));
+    const autres = codes.filter(c => !COURANTES.includes(c)).sort((a, b) => nomDevise(a).localeCompare(nomDevise(b), "fr"));
+    return `<optgroup label="Les plus courantes">${courantes.map(opt).join("")}</optgroup>`
+        + (autres.length ? `<optgroup label="Toutes les monnaies">${autres.map(opt).join("")}</optgroup>` : "");
+}
+function pageDevises() {
+    const d = S.devises;
+    return `<div class="cv-grille">
+        <section class="widget cv-bloc">
+            <h2 class="widget-title">Conversion de monnaie</h2>
+            <label class="cv-champ"><span>Montant</span><input id="cv-dm" inputmode="decimal" autocomplete="off" value="${esc(d.montant)}" placeholder="100"></label>
+            <div class="cv-devises">
+                <label class="cv-champ"><span>De</span><select id="cv-dde">${optionsDevises(d.de)}</select></label>
+                <button type="button" class="cv-inverser" data-action="inverser" aria-label="Inverser les deux monnaies" title="Inverser">⇅</button>
+                <label class="cv-champ"><span>Vers</span><select id="cv-dvers">${optionsDevises(d.vers)}</select></label>
+            </div>
+            <div class="cv-devise-res" id="cv-devise-res"></div>
+            <p class="muet petit" id="cv-taux-info"></p>
+        </section>
+        <section class="widget cv-bloc">
+            <h2 class="widget-title">Repères</h2>
+            <ul class="cv-reperes" id="cv-devise-reperes"></ul>
+            <p class="muet petit">Taux de référence, sans les frais : une banque ou un bureau de change prend souvent 1 à 3 % de plus.</p>
+        </section>
+    </div>`;
+}
+function majInfosTaux() {
+    const info = zone.querySelector("#cv-taux-info"); if (!info) return;
+    const date = TAUX.date ? new Date(TAUX.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const etat = S.devises.etat === "chargement" ? "Mise à jour des taux…"
+        : S.devises.etat === "erreur" ? (TAUX.rates ? `⚠️ Pas de connexion : derniers taux connus, du ${date}.` : "⚠️ Impossible de récupérer les taux. Vérifie ta connexion.")
+        : TAUX.rates ? `Taux du ${date} · ${esc(TAUX.source || "")}` : "";
+    info.innerHTML = `${etat} ${S.devises.etat !== "chargement" ? `<button type="button" class="cv-lien" data-action="actualiser-taux">🔄 ${TAUX.rates ? "Actualiser" : "Réessayer"}</button>` : ""}`;
+}
+function majDevises() {
+    const d = S.devises, box = zone.querySelector("#cv-devise-res"), rep = zone.querySelector("#cv-devise-reperes");
+    if (!box) return;
+    majInfosTaux();
+    const r = TAUX.rates || {}, m = lireMontant(d.montant);
+    if (!r[d.de] || !r[d.vers]) { box.innerHTML = `<p class="muet">${S.devises.etat === "erreur" ? "Taux indisponibles." : "Chargement des taux…"}</p>`; rep.innerHTML = ""; return; }
+    const taux = r[d.vers] / r[d.de];
+    box.innerHTML = m === null ? `<p class="muet">Indique un montant.</p>` : `
+        <p class="cv-devise-de">${esc(formatArgent(m, d.de))} =</p>
+        <p class="cv-gros">${esc(formatArgent(m * taux, d.vers))}</p>
+        <p class="muet petit">1 ${esc(d.de)} = ${formatTaux(taux)} ${esc(d.vers)} · 1 ${esc(d.vers)} = ${formatTaux(1 / taux)} ${esc(d.de)}</p>`;
+    // montants ronds, dans la monnaie de départ
+    // ex. forint -> euro : 1 000, 2 000, 5 000 Ft… plutôt que 1 Ft = 0,00 €
+    const echelle = taux < 0.05 ? 10 ** Math.ceil(Math.log10(0.5 / taux)) : 1;
+    const base = (taux >= 50 ? [1, 2, 5, 10, 20, 50, 100] : [1, 5, 10, 20, 50, 100, 200, 500]).map(v => v * echelle);
+    rep.innerHTML = base.map(v => `<li><span>${esc(formatArgent(v, d.de))}</span><span>${esc(formatArgent(v * taux, d.vers))}</span></li>`).join("");
+}
+
 // ---------- Carnets de recettes (pour prendre les ingrédients) ----------
 function remplirCarnets() {
     const choix = zone.querySelector("#cv-carnet"); if (!choix) return;
@@ -310,6 +417,8 @@ async function chargerRecettes(cid) {
     return S.recettes[cid];
 }
 
+const sauverDevises = () => { const { montant, de, vers } = S.devises; ecrireLocal("cv-devises", { montant, de, vers }); };
+
 // ---------- Actions ----------
 function brancher() {
     zone.addEventListener("input", (e) => {
@@ -317,6 +426,7 @@ function brancher() {
         if (t.id === "cv-texte") { S.portions.texte = t.value; S.portions.source = ""; zone.querySelector("#cv-source").textContent = ""; majPortions(); }
         else if (t.id === "cv-de") { S.portions.de = Math.max(1, parseInt(t.value, 10) || 1); majPortions(); }
         else if (t.id === "cv-a") { S.portions.a = Math.max(1, parseInt(t.value, 10) || 1); majPortions(); }
+        else if (t.id === "cv-dm") { S.devises.montant = t.value; sauverDevises(); majDevises(); }
         else if (t.id === "cv-q") { S.mesures.quantite = t.value; majMesures(); }
         else if (t.id === "cv-u") { S.mesures.unite = t.value; majMesures(); }
         else if (t.id === "cv-i") { S.mesures.ingredient = t.value; majMesures(); }
@@ -326,6 +436,7 @@ function brancher() {
     });
     zone.addEventListener("change", async (e) => {
         const t = e.target;
+        if (t.id === "cv-dde" || t.id === "cv-dvers") { S.devises[t.id === "cv-dde" ? "de" : "vers"] = t.value; sauverDevises(); majDevises(); return; }
         if (t.id === "cv-carnet") {
             S.choix = { carnet: t.value, recette: "" };
             remplirRecettes();
@@ -341,6 +452,10 @@ function brancher() {
         if (b.dataset.pas) {
             S.portions.a = Math.max(1, S.portions.a + Number(b.dataset.pas));
             zone.querySelector("#cv-a").value = S.portions.a; majPortions();
+        } else if (b.dataset.action === "inverser") {
+            const d = S.devises; [d.de, d.vers] = [d.vers, d.de]; sauverDevises();
+            zone.querySelector("#cv-dde").value = d.de; zone.querySelector("#cv-dvers").value = d.vers; majDevises();
+        } else if (b.dataset.action === "actualiser-taux") { chargerTaux({ forcer: true });
         } else if (b.dataset.action === "copier") {
             const texte = [...zone.querySelectorAll("#cv-resultat li")].map(li => li.textContent).join("\n");
             try { await navigator.clipboard.writeText(texte); toast("Liste copiée ✔"); }
@@ -382,7 +497,7 @@ function chargerRecette(rec) {
 }
 
 export function afficher(chemin = "") {
-    const onglet = ["mesures", "moule"].includes(chemin) ? chemin : "portions";
+    const onglet = ["mesures", "moule", "devises"].includes(chemin) ? chemin : "portions";
     outils.titre("Convertisseur · Maison");
     // arrivée depuis une recette (« Adapter les quantités »)
     let venue = null;
@@ -390,6 +505,7 @@ export function afficher(chemin = "") {
     if (onglet !== S.onglet || !zone.innerHTML || venue) { S.onglet = onglet; rendre(); }
     if (venue?.carnetId) S.choix = { carnet: venue.carnetId, recette: venue.id || "" };
     if (venue && onglet === "portions") chargerRecette(venue);
+    if (onglet === "devises") chargerTaux();
 }
 
 // pour les tests
