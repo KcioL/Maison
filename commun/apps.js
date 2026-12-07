@@ -84,7 +84,7 @@ export const APPS = [
         short: "Convertir",
         icon: "⚖️",
         logo: "commun/logos/convertisseur-192.png",
-        desc: "Ajuster les portions d'une recette, convertir cups et cuillères en grammes, adapter à la taille du moule.",
+        desc: "Ajuster les portions d'une recette, convertir cups et cuillères en grammes, adapter à la taille du moule, convertir les devises.",
         dossier: "convertisseur",
         style: "maison",
         color: "#a5576b"
