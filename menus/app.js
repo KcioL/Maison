@@ -1,24 +1,4 @@
-// ==========================================
-// MENUS DE LA SEMAINE
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Pages internes :
-//   #/menus              la semaine en cours
-//   #/menus/2026-11-23   la semaine qui contient ce jour
-//
-// Données (partagées comme les listes, par exemple « Menus de la maison ») :
-//   menus/{id}                 name, ownerId, memberIds, members…
-//   menus/{id}/repas/{id}      date (AAAA-MM-JJ), moment (midi | soir),
-//                              titre, carnetId + recetteId (si c'est une recette du carnet),
-//                              ingredients [] (copie, ou ce qu'il faut acheter pour un repas sans recette),
-//                              etapes [], source, notesRecette, miniature : copie de la recette, pour que
-//                              les personnes qui partagent les menus la voient sans avoir accès au carnet
-//                              (remise à jour quand quelqu'un qui a accès au carnet ouvre le plat),
-//                              note, ordre, creeLe, modifieLe, modifiePar
-//
-// « Ajouter à la liste de courses » : regroupe les ingrédients des repas de la
-// semaine et les ajoute dans une liste de courses du dashboard (listes/{id}/articles).
-// ==========================================
+// Menus de la semaine
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -37,7 +17,7 @@ const S = {
 const MOMENTS = [["midi", "☀️ Midi"], ["soir", "🌙 Soir"]];
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-// ---------- Dates (en heure locale) ----------
+// Dates (en heure locale)
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 function versDate(s) { const [a, m, j] = s.split("-").map(Number); return new Date(a, m - 1, j); }
 function lundiDe(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); }
@@ -56,9 +36,7 @@ const repasDuCreneau = (date, moment) => S.repas.filter(r => r.date === date && 
     .sort((a, b) => (a.ordre || 0) - (b.ordre || 0));
 const refRepas = (m = S.mid) => collection(db, "menus", m, "repas");
 
-// ==========================================
-// AFFICHAGE
-// ==========================================
+// Affichage
 function rendre() {
     if (!zone) return;
     const entete = `<header><h1 class="titre-logo"><img src="commun/logos/menus-192.png" alt="" width="48" height="48"> Menus</h1></header>`;
@@ -106,10 +84,8 @@ function rendre() {
     sel.brancher(zone);
 }
 
-// ==========================================
 // RECETTES DES CARNETS (lues à la demande)
-// ==========================================
-let recettesCache = null;   // [{ carnetId, carnet, id, titre, ingredients, miniature }]
+let recettesCache = null;
 async function chargerRecettes(forcer = false) {
     if (recettesCache && !forcer) return recettesCache;
     const toutes = [];
@@ -128,9 +104,7 @@ async function chargerRecettes(forcer = false) {
 const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const estSousTitre = (x) => /^—.*—$/.test(String(x).trim());
 
-// ==========================================
-// FICHES
-// ==========================================
+// Fiches
 function ficheAjout(date, moment) {
     const i = joursSemaine().indexOf(date);
     const nomMoment = MOMENTS.find(m => m[0] === moment)[1].slice(3);
@@ -231,7 +205,7 @@ function ficheRepas(r) {
         <button class="bouton danger large" type="button" data-retirer>Retirer du menu</button>
     </form>${r.recetteId ? "</details>" : ""}`;
     const form = f.corps.querySelector("form");
-    // recette à jour si j'ai accès au carnet (et copie remise à jour pour les autres)
+    // recette à jour si j'ai accès au carnet
     if (r.recetteId) rafraichirCopie(r, true).then(maj => {
         const zone = f.corps.querySelector(".me-recette-zone");
         if (zone && maj !== r) zone.innerHTML = htmlRecette(maj);
@@ -255,7 +229,7 @@ function lignes(t) {
     return String(t || "").split("\n").map(l => l.trim().replace(/^[-•*–·]\s+/, "")).filter(Boolean).slice(0, 200).map(l => l.slice(0, 200));
 }
 
-// La copie de la recette gardée dans le menu (visible par tous ceux qui partagent les menus)
+// La copie de la recette gardée dans le menu
 function copieRecette(r) {
     return {
         ingredients: (r.ingredients || []).slice(0, 200).map(x => String(x).slice(0, 200)),
@@ -268,7 +242,7 @@ function copieRecette(r) {
 const memeCopie = (a, b) => JSON.stringify([a.ingredients, a.etapes || [], a.source || null, a.notesRecette || null, a.miniature || null])
     === JSON.stringify([b.ingredients, b.etapes || [], b.source || null, b.notesRecette || null, b.miniature || null]);
 
-// Si j'ai accès au carnet, je remets à jour la copie de la recette dans le menu
+// Si j'ai accès au carnet
 const synchronises = new Set();
 async function rafraichirCopie(r, forcer = false) {
     if (!r.recetteId || !r.carnetId || !S.carnets.some(c => c.id === r.carnetId)) return r;
@@ -296,13 +270,10 @@ async function ajouterRepas({ date, moment, titre, carnetId = null, recetteId = 
     } catch (e) { console.error(e); toast("Ajout impossible. Réessaie."); }
 }
 
-// ==========================================
-// LISTE DE COURSES
-// ==========================================
+// Liste de courses
 const PLACARD = /^(?:du\s+|de\s+l['’]\s*|de\s+la\s+)?(?:sel|poivre|sel\s*(?:,|et)\s*poivre|eau|huile(?:\s+d['’]olive)?|sucre|farine|vinaigre|épices?)\b(?!\s+\d)/i;
 
-// les ingrédients de la semaine, un même ingrédient une seule fois avec les quantités additionnées
-// (voir quantites.js) : [{ texte, cle, plats: [titres], nb, detail }]
+// les ingrédients de la semaine
 function ingredientsDeLaSemaine(source = S.repas) {
     const entrees = [];
     for (const r of source) {
@@ -323,19 +294,19 @@ async function ficheCourses() {
         return;
     }
     f.corps.innerHTML = `<p class="muet">Préparation de la liste…</p>`;
-    // ingrédients à jour depuis les recettes (si on y a accès), sinon la copie gardée dans le menu
+    // ingrédients à jour depuis les recettes (si on y a accès)
     const repas = await Promise.all(S.repas.map(async (r) => {
         if (!r.recetteId || !r.carnetId) return r;
         try {
             const snap = await getDoc(doc(db, "carnets", r.carnetId, "recettes", r.recetteId));
             if (snap.exists()) return { ...r, ingredients: snap.data().ingredients || r.ingredients };
-        } catch { /* carnet non partagé avec moi : on garde la copie */ }
+        } catch { }
         return r;
     }));
     const items = ingredientsDeLaSemaine(repas);
     let listeId = (() => { try { const m = localStorage.getItem("liste-courses"); return courses.some(c => c.id === m) ? m : courses[0].id; } catch { return courses[0].id; } })();
-    let deja = new Map();      // ingrédient déjà dans la liste (pas coché) -> texte de l'article
-    const choix = new Map();   // ingrédient -> coché ?
+    let deja = new Map();
+    const choix = new Map(); // ingrédient -> coché ?
 
     async function chargerDeja() {
         try {
@@ -400,9 +371,7 @@ async function ficheCourses() {
     dessiner();
 }
 
-// ==========================================
-// DONNÉES
-// ==========================================
+// Données
 function ecouterSemaine() {
     S.arret?.(); S.arret = null;
     S.repas = []; S.repasCharges = false;
@@ -413,8 +382,6 @@ function ecouterSemaine() {
         snap => {
             if (!valable()) return;
             S.repas = snap.docs.map(d => ({ id: d.id, ...d.data() })); S.repasCharges = true; rendre();
-            // copie des recettes à jour pour ceux qui n'ont pas accès au carnet (une fois par plat et par visite,
-            // seulement si j'ai accès au carnet)
             S.repas.filter(r => r.recetteId).forEach(r => rafraichirCopie(r));
         },
         ko), valable);
@@ -463,7 +430,7 @@ export function demarrer(conteneur, outilsCoquille) {
 export function afficher(chemin = "") {
     const voulu = /^\d{4}-\d{2}-\d{2}$/.test(chemin) ? lundiDe(versDate(chemin)) : lundiDe(new Date());
     if (voulu !== S.lundi) { S.lundi = voulu; ecouterSemaine(); }
-    recettesCache = null;   // les recettes ont pu changer depuis la dernière fois
+    recettesCache = null;
     if (zone) rendre();
 }
 

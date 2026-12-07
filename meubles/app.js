@@ -1,24 +1,4 @@
-// ==========================================
 // MEUBLES : les meubles repérés, leurs photos, leurs prix
-// et la comparaison des prix trouvés sur différents sites.
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Pages internes :
-//   #/meubles             la liste (filtres par pièce et par statut)
-//   #/meubles/m/<id>      la fiche d'un meuble
-//
-// Données (partagées comme les listes, par exemple « Meubles de l'appart ») :
-//   meubles/{id}                              name, ownerId, memberIds, members…
-//   meubles/{id}/articles/{id}                nom, reference, magasin, lien, piece, dimensions, couleur, note,
-//                                             statut (hesite | acheter | achete), prix, historique [{ prix, le }],
-//                                             offres [{ site, prix, livraison, lien, le }], photos [ids], miniature,
-//                                             creeLe, modifieLe, modifiePar
-//   meubles/{id}/articles/{id}/photos/{id}    data (photo réduite, en data URL)
-//
-// Comparer les prix : aucun service gratuit ne lit les prix des sites marchands,
-// donc l'appli ouvre la recherche sur chaque site en un geste, et l'on note
-// les prix trouvés ; le moins cher est calculé et mis en avant.
-// ==========================================
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -41,8 +21,7 @@ export const STATUTS = [
 ];
 const PIECES = ["Salon", "Chambre", "Cuisine", "Salle à manger", "Salle de bain", "Bureau", "Entrée", "Extérieur"];
 
-// Sites pour chercher le meuble. {q} = la référence (ou le nom) du meuble.
-// Pour les magasins dont l'adresse de recherche change souvent, on passe par Google (site:…).
+// Sites pour chercher le meuble
 export const SITES = [
     { id: "gshop", nom: "Google Shopping", url: "https://www.google.com/search?tbm=shop&q={q}", comparateur: true },
     { id: "idealo", nom: "Idealo", url: "https://www.idealo.fr/prechcat.html?q={q}", comparateur: true },
@@ -57,7 +36,7 @@ export const SITES = [
 ];
 const lienSite = (s, q) => s.url.replace("{q}", encodeURIComponent(q));
 
-// ---------- Mise en forme ----------
+// Mise en forme
 const euros = (n) => {
     if (n == null || isNaN(n)) return "—";
     const v = Math.round(n * 100) / 100;
@@ -74,7 +53,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const urlValide = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
 const domaine = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
-// Le meilleur prix : le prix noté sur la fiche, ou l'offre la moins chère (livraison comprise)
+// Le meilleur prix : le prix noté sur la fiche
 export function meilleur(a) {
     const choix = [];
     if (a.prix != null) choix.push({ total: a.prix, site: a.magasin || "Prix noté", base: true });
@@ -86,7 +65,7 @@ export function meilleur(a) {
 const refArticles = (l = S.lid) => collection(db, "meubles", l, "articles");
 const refArticle = (id, l = S.lid) => doc(db, "meubles", l, "articles", id);
 
-// ---------- Photos (comme les recettes : réduites et rangées dans Firestore) ----------
+// Photos
 function lireImage(fichier) {
     return new Promise((ok, ko) => {
         const img = new Image(), url = URL.createObjectURL(fichier);
@@ -111,9 +90,7 @@ async function preparerPhotos(fichier) {
     return { data, miniature: reduire(img, 420, 0.72) };
 }
 
-// ==========================================
-// AFFICHAGE
-// ==========================================
+// Affichage
 function rendre() {
     if (!zone) return;
     const entete = `<header><h1 class="titre-logo"><img src="commun/logos/meubles-192.png" alt="" width="48" height="48"> Meubles</h1></header>`;
@@ -267,9 +244,7 @@ async function chargerPhotos(a) {
     } catch (e) { console.warn("photos", e); }
 }
 
-// ==========================================
 // FICHES (fenêtres)
-// ==========================================
 function ficheMeuble(a = null) {
     const nouveau = !a;
     const x = a || { nom: "", reference: "", magasin: "", lien: "", piece: S.piece || "", dimensions: "", couleur: "", note: "", prix: null, statut: "acheter" };
@@ -466,9 +441,7 @@ async function viderListe(lid) {
     }
 }
 
-// ==========================================
-// DONNÉES ET ACTIONS
-// ==========================================
+// Données et actions
 function ecouter() {
     S.arret?.(); S.arret = null;
     S.articles = []; S.charges = false;

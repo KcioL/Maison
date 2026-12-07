@@ -1,18 +1,4 @@
-// ==========================================
 // LOYER & CHARGES : qui paie combien dans le foyer
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Le loyer se répartit à parts égales, selon les revenus ou selon la taille
-// des chambres ; chaque charge (eau, électricité, wifi…) a la personne qui la
-// paie, et se répartit à parts égales ou comme le loyer. L'appli calcule la
-// part de chacun et qui doit combien à qui chaque mois.
-//
-// Données (partagées comme les listes) :
-//   foyers/{id}                    un foyer (name, ownerId, memberIds…)
-//   foyers/{id}/donnees/config     loyer, loyerPayePar, mode, communs,
-//                                  personnes [{id, nom, revenu, surface}],
-//                                  charges [{id, nom, montant, frequence, payePar, repartition}]
-// ==========================================
 import { db } from "../commun/firebase.js";
 import { compte, nomDe } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -47,9 +33,7 @@ const nombre = (v) => { if (v === "" || v == null) return null; const n = parseF
 const freq = (id) => FREQUENCES.find(f => f.id === id) || FREQUENCES[0];
 const nomPersonne = (id) => S.cfg.personnes.find(p => p.id === id)?.nom || "?";
 
-// ==========================================
-// CALCUL
-// ==========================================
+// Calcul
 function calculer(cfg) {
     const P = cfg.personnes, n = P.length;
     const res = { lignes: [], virements: [], alertes: [] };
@@ -94,7 +78,7 @@ function calculer(cfg) {
         pourcent: poids[i] / totalPoids * 100, solde: paye[i] - du[i]
     }));
 
-    // qui doit combien à qui (on rembourse le plus gros créancier d'abord)
+    // qui doit combien à qui
     const crediteurs = res.lignes.filter(l => l.solde > 0.005).map(l => ({ ...l, reste: l.solde })).sort((a, b) => b.reste - a.reste);
     const debiteurs = res.lignes.filter(l => l.solde < -0.005).map(l => ({ ...l, reste: -l.solde })).sort((a, b) => b.reste - a.reste);
     for (const d of debiteurs) {
@@ -109,9 +93,7 @@ function calculer(cfg) {
     return res;
 }
 
-// ==========================================
-// RENDU
-// ==========================================
+// Rendu
 function rendre() {
     if (!zone) return;
     const entete = `<header><h1 class="titre-logo"><img src="commun/logos/loyer-192.png" alt="" width="48" height="48"> Loyer &amp; charges</h1></header>`;
@@ -227,9 +209,7 @@ function rendreResultat() {
             : `<p class="lo-ok">✓ Personne ne doit rien : chacun paie directement sa part.</p>`}`;
 }
 
-// ==========================================
-// MODIFICATIONS
-// ==========================================
+// Modifications
 function enregistrer(tout_de_suite = false) {
     clearTimeout(S.minuteur);
     const fid = S.fid;
@@ -246,11 +226,11 @@ function enregistrer(tout_de_suite = false) {
     if (tout_de_suite) envoi(); else S.minuteur = setTimeout(envoi, 700);
 }
 
-// changement de structure : on redessine tout et on enregistre tout de suite
+// changement de structure
 function modifier(fn) { fn(S.cfg); rendre(); enregistrer(true); }
 
 function brancher() {
-    // saisies : on met à jour le calcul en direct, et on enregistre après une petite pause
+    // saisies : on met à jour le calcul en direct
     zone.addEventListener("input", (e) => {
         const t = e.target;
         const val = t.type === "number" ? nombre(t.value) : t.value;
@@ -265,10 +245,10 @@ function brancher() {
         if (t.tagName === "SELECT" || t.dataset.personne === "nom") { rendreResultat(); enregistrer(true); majListesPersonnes(); }
         else { rendreResultat(); enregistrer(); }
     });
-    // si une modification d'un autre membre est arrivée pendant la saisie, on l'affiche après
+    // si une modification d'un autre membre est arrivée pendant la saisie
     zone.addEventListener("focusout", () => setTimeout(() => {
         if (zone.contains(document.activeElement)) return;
-        if (S.minuteur) enregistrer(true);   // on envoie tout de suite ce qui vient d'être tapé
+        if (S.minuteur) enregistrer(true);
         else if (S.enAttente) { S.cfg = S.enAttente; S.enAttente = null; rendre(); }
     }, 0));
     zone.addEventListener("click", async (e) => {
@@ -310,16 +290,14 @@ function brancher() {
     });
 }
 
-// les menus « payé par » suivent les noms tapés, sans tout redessiner
+// les menus "payé par" suivent les noms tapés, sans tout redessiner
 function majListesPersonnes() {
     zone.querySelectorAll('select[data-champ="loyerPayePar"], select[data-charge="payePar"]').forEach(s => {
         [...s.options].forEach(o => { if (o.value) o.textContent = nomPersonne(o.value) || "Sans nom"; });
     });
 }
 
-// ==========================================
-// DONNÉES
-// ==========================================
+// Données
 function ouvrir(foyer) {
     const fid = foyer?.id || null;
     if (fid === S.fid) { rendre(); return; }
@@ -337,7 +315,7 @@ function ouvrir(foyer) {
             S.charge = true;
             // notre propre enregistrement qui revient : l'écran est déjà à jour
             if (!premier && d.modifiePar === compte.uid && d.modifieLe <= S.dernierEnvoi) return;
-            // pas de redessin pendant une saisie : on l'appliquera en sortant du champ
+            // pas de redessin pendant une saisie
             if (!premier && zone.contains(document.activeElement) && document.activeElement.matches("input, select")) { S.enAttente = cfg; return; }
             S.cfg = cfg;
             rendre();
@@ -346,7 +324,7 @@ function ouvrir(foyer) {
     );
 }
 
-// ---------- Cycle de vie (coquille) ----------
+// Cycle de vie (coquille)
 export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur; outils = outilsCoquille;
     zone = racine.querySelector("#lo-app");

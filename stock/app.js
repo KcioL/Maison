@@ -1,16 +1,4 @@
-// ==========================================
-// APPLI GESTION DES STOCKS
-// Chargée dans la page principale (voir commun/coquille.js) :
-// demarrer() est appelée une seule fois, avec la vue de l'appli,
-// une fois le compte connecté (géré par la page principale).
-//
-// Données :
-//   stocks/{stockId}                      nom, propriétaire, membres
-//   stocks/{stockId}/storages/{id}        rangements (frigo, placard…)
-//   stocks/{stockId}/items/{id}           produits
-// La connexion et le partage sont communs à tout le site :
-//   commun/compte.js (compte connecté) et commun/partage.js (qui a accès)
-// ==========================================
+// Appli gestion des stocks
 import { affiche } from "../commun/nouveautes.js";
 import { db } from "../commun/firebase.js";
 import { compte, nomDe } from "../commun/compte.js";
@@ -26,9 +14,7 @@ export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur;
     outils = outilsCoquille;
 
-    // ------------------------------------------
     // Constantes
-    // ------------------------------------------
     const TYPES = [
         { id: "frigo",   label: "Réfrigérateur",  icon: "🥛" },
         { id: "congel",  label: "Congélateur",    icon: "❄️" },
@@ -43,9 +29,7 @@ export function demarrer(conteneur, outilsCoquille) {
     const colorVar = id => `var(--t-${typeOf(id).id})`;
     const UNITS = ["pcs", "g", "kg", "ml", "L", "boîte", "paquet", "bouteille", "pot", "sachet"];
 
-    // ------------------------------------------
     // État
-    // ------------------------------------------
     const S = {
         user: { uid: compte.uid, email: compte.email },
         stocks: new Map(), stockId: null, listesCourses: [],
@@ -63,9 +47,7 @@ export function demarrer(conteneur, outilsCoquille) {
     const storeGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
     const storeSet = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 
-    // ------------------------------------------
     // Produits : quantités, seuils, DLC
-    // ------------------------------------------
     const stepFor = u => (u === "g" || u === "ml") ? 50 : (u === "kg" || u === "L") ? 0.5 : 1;
     const round = n => Math.round(n * 100) / 100;
     const fmtQty = n => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -99,9 +81,7 @@ export function demarrer(conteneur, outilsCoquille) {
         return nomDe(uid, stock()?.members?.[uid], () => { if (S.view) renderDetail(); });
     }
 
-    // ------------------------------------------
     // Messages
-    // ------------------------------------------
     let toastT;
     function toast(msg) {
         const t = $("toast"); t.textContent = msg; t.hidden = false;
@@ -121,20 +101,14 @@ export function demarrer(conteneur, outilsCoquille) {
         chain[key] = p; return p;
     }
 
-    // ------------------------------------------
     // Références Firestore
-    // ------------------------------------------
     const stockRef = id => doc(db, "stocks", id);
     const storagesCol = () => collection(db, "stocks", S.stockId, "storages");
     const itemsCol = () => collection(db, "stocks", S.stockId, "items");
     const storageRef = id => doc(db, "stocks", S.stockId, "storages", id);
     const itemRef = id => doc(db, "stocks", S.stockId, "items", id);
 
-    // Le compte est déjà connecté (page principale) : on affiche tout de suite
-    // ce qu'il y a en cache, puis les données à jour arrivent.
-    // ==========================================
-    // ABONNEMENTS FIRESTORE
-    // ==========================================
+    // Le compte est déjà connecté (page principale)
     function stopStock() {
         S.unsubStock.forEach(f => f()); S.unsubStock = [];
         S.storages = new Map(); S.items = new Map(); S.loadedS = S.loadedI = false; S.pending = {};
@@ -166,7 +140,7 @@ export function demarrer(conteneur, outilsCoquille) {
     function openStock(id) {
         stopStock();
         S.stockId = id; S.view = null; S.confirm = null; S.editing = null;
-        affiche("stocks", id);   // pour le petit rond « nouveau » du dock
+        affiche("stocks", id); // pour le petit rond "nouveau" du dock
         hide("item-editor", "edit-storage", "add-storage");
         if (id) storeSet("stock-current", id);
         renderAll();
@@ -185,9 +159,7 @@ export function demarrer(conteneur, outilsCoquille) {
         if (err.code !== "permission-denied") showBanner("Le stock n'a pas pu se mettre à jour. Recharge la page.");
     }
 
-    // ==========================================
-    // RENDU
-    // ==========================================
+    // Rendu
     function hide(...ids) { ids.forEach(id => $(id).hidden = true); }
     function showBanner(msg) { const b = $("banner"); b.textContent = msg; b.hidden = !msg; }
 
@@ -212,7 +184,7 @@ export function demarrer(conteneur, outilsCoquille) {
         sel.innerHTML = sortedStocks().map(x => `<option value="${esc(x.id)}" ${x.id === S.stockId ? "selected" : ""}>${esc(x.name)}${x.ownerId !== S.user.uid ? " (partagé)" : ""}</option>`).join("")
             + `<option value="__new">+ Nouveau stock…</option>`;
         $("btn-access").hidden = !s;
-        $("btn-rename").hidden = !s || s.ownerId !== S.user.uid;   // seul le propriétaire renomme
+        $("btn-rename").hidden = !s || s.ownerId !== S.user.uid; // seul le propriétaire renomme
         $("btn-add-storage").hidden = !s;
         $("home-view").hidden = !!S.view;
         $("detail-view").hidden = !S.view;
@@ -324,9 +296,7 @@ export function demarrer(conteneur, outilsCoquille) {
         }
     }
 
-    // ==========================================
-    // ACTIONS
-    // ==========================================
+    // Actions
     function chipsHTML(name) {
         return TYPES.map((t, i) => `<label class="st-chip" style="--c:${colorVar(t.id)}"><input type="radio" name="${name}" value="${t.id}" ${i === 0 ? "checked" : ""}><span>${t.icon} ${esc(t.label)}</span></label>`).join("");
     }
@@ -364,7 +334,7 @@ export function demarrer(conteneur, outilsCoquille) {
             .then(ok => { if (!ok || (S.pending[id] && S.pending[id].qty === q)) { delete S.pending[id]; renderAll(); } });
     }
 
-    // Supprime des documents par paquets (Firestore : 500 max par lot)
+    // Supprime des documents par paquets
     async function deleteRefs(refs) {
         for (let i = 0; i < refs.length; i += 400) {
             const b = writeBatch(db);
@@ -400,7 +370,7 @@ export function demarrer(conteneur, outilsCoquille) {
         else if (act === "dec") bump(id, -1);
         else if (act === "shop") {
             const it = S.items.get(id); if (!it) return;
-            // la liste de courses choisie en dernier dans le Dashboard (sinon la première)
+            // la liste de courses choisie en dernier dans le Dashboard
             const choisie = storeGet("liste-courses");
             const liste = S.listesCourses.find(l => l.id === choisie) || S.listesCourses[0];
             if (!liste) { toast("Crée d'abord une liste de courses dans le Dashboard."); return; }
@@ -423,7 +393,7 @@ export function demarrer(conteneur, outilsCoquille) {
         }
     });
 
-    // Échap ferme le panneau ouvert (sur téléphone, ils s'affichent par-dessus la page)
+    // Échap ferme le panneau ouvert
     document.addEventListener("keydown", e => {
         if (e.key !== "Escape" || !outils.visible()) return;
         const ouvert = ["item-editor", "edit-storage", "add-storage", "new-stock"].find(id => !$(id).hidden);
@@ -496,11 +466,9 @@ export function demarrer(conteneur, outilsCoquille) {
         }
     });
 
-    // ==========================================
-    // DÉMARRAGE
-    // ==========================================
+    // Démarrage
     renderAll();
     subscribeStocks();
-    // listes de courses du compte (pour le bouton « Aux courses »)
+    // listes de courses du compte (pour le bouton "Aux courses")
     ecouterMesPartages("listes", listes => { S.listesCourses = listes.filter(l => l.type === "courses"); });
 }

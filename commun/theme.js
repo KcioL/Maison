@@ -1,10 +1,4 @@
-// ==========================================
 // MODE CLAIR / MODE SOMBRE (tout le site)
-// À charger dans le <head> de chaque page, AVANT les feuilles de style :
-//   <script src="../commun/theme.js"></script>
-// Le choix est gardé dans le navigateur et vaut pour toutes les applis.
-// Sans choix enregistré, le site suit le réglage du téléphone / de l'ordinateur.
-// ==========================================
 (function () {
     var CLE = "theme";
     var racine = document.documentElement;
@@ -21,7 +15,7 @@
     }
     function majBouton(b) {
         var sombre = racine.getAttribute("data-theme") === "sombre";
-        // icône + libellé dans deux éléments (la barre d'onglets les empile)
+        // icône + libellé dans deux éléments
         b.innerHTML = sombre
             ? '<span class="nav-ico" aria-hidden="true">☀️</span><span>Clair</span>'
             : '<span class="nav-ico" aria-hidden="true">🌙</span><span>Sombre</span>';
@@ -31,7 +25,7 @@
     function appliquer(t) {
         racine.setAttribute("data-theme", t);
         racine.style.colorScheme = t === "sombre" ? "dark" : "light";
-        // couleur de la barre du navigateur sur téléphone (si la page la précise)
+        // couleur de la barre du navigateur sur téléphone
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
             if (!meta.getAttribute("data-clair")) meta.setAttribute("data-clair", meta.getAttribute("content"));

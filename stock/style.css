@@ -1,9 +1,4 @@
-/* ==========================================
-   GESTION DES STOCKS
-   Toutes les règles commencent par .vue-stock : elles ne s'appliquent
-   qu'à cette appli et ne débordent pas sur les autres.
-   Pour ajouter une règle, garde ce préfixe (.vue-stock .ma-classe { … }).
-   ========================================== */
+/* Gestion des stocks */
 
 .vue-stock{
     --st-line: #ece5dd;
@@ -28,7 +23,7 @@
     --banner-text: #7a4e14;
 }
 
-/* ---------- MODE SOMBRE ---------- */
+/* Mode sombre */
 :root[data-theme="sombre"] .vue-stock{
     --st-line: #3b342e;
     --st-soft: #2e2823;
@@ -59,7 +54,7 @@
 .vue-stock .st-h2{ font-size: 1.15rem; font-weight: 700; }
 .vue-stock .st-boot{ text-align: center; color: var(--accent); font-weight: 700; margin-top: 3rem; }
 
-/* --- Boutons --- */
+/* Boutons */
 .vue-stock .st-btn{
     border: 2px solid var(--st-line); background: var(--card-bg); color: var(--text-main);
     border-radius: 12px; padding: 0.65rem 1.1rem; font-weight: 700; font-size: 0.95rem;
@@ -78,7 +73,7 @@
 .vue-stock .st-link.armed{ background: var(--st-danger); color: var(--on-accent); }
 .vue-stock .st-btn:focus-visible, .vue-stock .st-link:focus-visible, .vue-stock .st-card:focus-visible, .vue-stock .st-watch-item:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* --- Champs --- */
+/* Champs */
 .vue-stock .st-field{ display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .vue-stock .st-field input, .vue-stock .st-field select, .vue-stock .st-select, .vue-stock .st-search{
     width: 100%; min-width: 0; padding: 0.75rem 0.9rem; border: 2px solid var(--line); border-radius: 12px;
@@ -93,7 +88,7 @@
 .vue-stock .st-w-m{ flex: 0 1 160px; }
 .vue-stock .st-error{ color: var(--st-danger); font-weight: 500; font-size: 0.9rem; }
 
-/* --- Connexion --- */
+/* Connexion */
 .vue-stock .st-auth{ display: grid; place-items: center; padding-top: 1rem; }
 .vue-stock .st-auth-card{ width: 100%; max-width: 420px; gap: 1rem; }
 .vue-stock .st-auth-card form{ display: flex; flex-direction: column; gap: 1rem; }
@@ -102,7 +97,7 @@
 .vue-stock .st-auth-card .st-muted{ text-align: center; }
 .vue-stock .st-auth-links{ display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
 
-/* --- En-tête --- */
+/* En-tête */
 .vue-stock .st-top{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; }
 .vue-stock .st-top h1{ font-size: 2.3rem; overflow-wrap: anywhere; }
 .vue-stock .st-top-title{ min-width: 0; }
@@ -114,7 +109,7 @@
 .vue-stock .st-panel{ gap: 1rem; padding: 1.5rem; }
 .vue-stock .st-panel-head{ display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 
-/* --- Puces de type --- */
+/* Puces de type */
 .vue-stock .st-chips{ display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vue-stock .st-chip{ position: relative; }
 .vue-stock .st-chip input{ position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -123,7 +118,7 @@
 .vue-stock .st-chip input:focus-visible + span{ outline: 2px solid var(--accent); outline-offset: 2px; }
 .vue-stock .st-dot{ width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
 
-/* --- Grille des rangements --- */
+/* Grille des rangements */
 .vue-stock .st-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem; }
 .vue-stock .st-card{
     text-align: left; cursor: pointer; border: 2px solid transparent;
@@ -147,7 +142,7 @@
 .vue-stock .st-flag.ok{ color: var(--st-ok); background: var(--flag-ok-bg); }
 .vue-stock .st-flag.neutral{ color: var(--text-muted); background: var(--hover-bg); }
 
-/* --- À surveiller / résultats --- */
+/* À surveiller / résultats */
 .vue-stock .st-watch-list{ display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.7rem; }
 .vue-stock .st-watch-item{ display: flex; align-items: center; gap: 0.7rem; padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--field-bg); cursor: pointer; text-align: left; font-size: 0.95rem; color: var(--text-main); transition: transform 0.2s, box-shadow 0.2s; min-width: 0; }
 .vue-stock .st-watch-item:hover{ transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
@@ -157,7 +152,7 @@
 .vue-stock .st-empty{ border: 2px dashed var(--line-dash); border-radius: var(--border-radius); padding: 2.5rem 1.5rem; text-align: center; display: flex; flex-direction: column; gap: 0.8rem; align-items: center; background: var(--glass-soft); color: var(--text-muted); grid-column: 1 / -1; }
 .vue-stock .st-empty h2, .vue-stock .st-empty h3{ color: var(--text-main); }
 
-/* --- Détail --- */
+/* Détail */
 .vue-stock .st-back{ align-self: flex-start; background: var(--glass); border: none; border-radius: 999px; padding: 0.5rem 1rem; font-weight: 700; color: var(--text-main); cursor: pointer; }
 .vue-stock .st-back:hover{ background: var(--field-focus); }
 .vue-stock .st-detail-head{ display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1.5rem; border-radius: var(--border-radius); box-shadow: var(--card-shadow); background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--tint)) 0%, var(--card-bg) 70%); border: 2px solid color-mix(in srgb, var(--c) 40%, var(--tint)); }
@@ -181,7 +176,7 @@
 .vue-stock .st-qty small{ font-weight: 500; color: var(--text-muted); }
 .vue-stock .st-item-actions{ display: flex; gap: 0.2rem; flex-wrap: wrap; }
 
-/* --- Accès --- */
+/* Accès */
 .vue-stock .st-people{ display: flex; flex-direction: column; gap: 0.5rem; }
 .vue-stock .st-person{ display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--field-bg); border: 1px solid var(--line-soft); flex-wrap: wrap; }
 .vue-stock .st-avatar{ width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; color: white; font-weight: 800; flex: none; }
@@ -196,9 +191,7 @@
 .vue-stock .st-mobile-only, .vue-stock .st-fab{ display: none; }
 .vue-stock .st-act{ display: inline-flex; align-items: center; gap: 0.3rem; }
 
-/* ==========================================
-   TÉLÉPHONE
-   ========================================== */
+/* Téléphone */
 @media (max-width: 700px) {
     .vue-stock .st-app{ gap: 1rem; }
     .vue-stock .st-top{ align-items: stretch; }

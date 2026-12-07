@@ -1,7 +1,4 @@
-/* ==========================================
-   CONVERTISSEUR
-   Toutes les règles commencent par .vue-convertisseur : elles ne s'appliquent qu'à cette appli.
-   ========================================== */
+/* Convertisseur */
 
 .vue-convertisseur .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-convertisseur .muet{ color: var(--text-muted); }

@@ -1,21 +1,6 @@
-/* =========================================================
-   CARNET DE RECETTES
-   Appli chargée dans la page principale (voir commun/coquille.js).
-   Ses pages internes ont pour adresse :
-     #/recettes                   le carnet
-     #/recettes/recette/<id>      une recette
-     #/recettes/ajouter           nouvelle recette
-     #/recettes/modifier/<id>     modifier une recette
-   Intercalaires : chaque recette a une liste « categories » (Sucré, Plat…) ;
-   l'accueil les montre comme des onglets de classeur pour filtrer le carnet.
-   Les recettes sont rangées dans des carnets partagés (comme les stocks et les listes) :
-     carnets/{carnet}/recettes/{recette}/photos/{photo}
-   Le compte et le partage sont communs au site (commun/compte.js, commun/partage.js).
-   ========================================================= */
+// Carnet de recettes
 
-const TITRE = "Carnet de recettes";   // nom par défaut (chacun renomme son carnet avec ✏️)
-
-/* ========================================================= */
+const TITRE = "Carnet de recettes";
 
 import { affiche } from "../commun/nouveautes.js";
 import { lireCaptures, analyserTexte, PORTIONS } from "./import.js";
@@ -29,34 +14,33 @@ import {
   query, orderBy, serverTimestamp,
 } from "../commun/firestore.js";
 
-let app;              // zone où s'affichent les pages du carnet
-let racine;           // vue de l'appli
-let outils;           // outils de la coquille (titre, adresse, défilement)
-let cheminCourant = ""; // page interne affichée ("", "recette/<id>", "ajouter"…)
+let app; // zone où s'affichent les pages du carnet
+let racine; // vue de l'appli
+let outils;
+let cheminCourant = "";
 const $id = (id) => racine.querySelector("#" + id);
 const PASTELS = ["lavande", "menthe", "peche", "beurre", "rose", "ciel"];
 
-let recettesCache = null;        // liste des recettes du carnet ouvert, gardée en mémoire
-let carnets = [];                // carnets que je possède ou qu'on m'a partagés
+let recettesCache = null;
+let carnets = [];
 let carnetsCharges = false;
-let carnetId = null;             // carnet ouvert
+let carnetId = null; // carnet ouvert
 const carnet = () => carnets.find((c) => c.id === carnetId);
 const recettesCol = () => collection(db, "carnets", carnetId, "recettes");
 const nomCarnet = () => carnet()?.name || TITRE;
-const photosCache = new Map();   // id de photo -> image (data URL)
+const photosCache = new Map(); // id de photo -> image (data URL)
 let recherche = "";
-let intercalaire = "";           // intercalaire ouvert ("" = toutes les recettes)
+let intercalaire = "";
 let scrollAccueil = 0;
 
-/* ---------- Intercalaires ----------
-   Ceux proposés d'office ; on peut en créer d'autres depuis une recette. */
+// Intercalaires
 const INTERCALAIRES = ["Sucré", "Salé", "Entrée", "Plat", "Dessert", "Protéiné", "Diet", "Apéro", "Petit-déj"];
 // nombre de personnes : entier de 1 à 100, ou null
 const lirePortions = (v) => { const n = parseInt(v, 10); return n >= 1 && n <= 100 ? n : null; };
-// « Pour 4 personnes », « Makes 5 », « 6 parts », « Serves 2-4 » -> 4, 5, 6, 4
+// "Pour 4 personnes", "Makes 5", "6 parts", "Serves 2-4" -> 4, 5, 6, 4
 const nombreDePortions = (t) => { const m = String(t || "").match(/(\d+)/); return m ? lirePortions(m[1]) : null; };
 const categoriesDe = (r) => (Array.isArray(r?.categories) ? r.categories : []);
-// les intercalaires du carnet : ceux d'office, puis ceux créés (dans l'ordre d'apparition)
+// les intercalaires du carnet : ceux d'office, puis ceux créés
 function intercalairesDu(recettes) {
   const liste = [...INTERCALAIRES];
   const vus = new Set(liste.map((n) => sansAccents(n)));
@@ -65,7 +49,7 @@ function intercalairesDu(recettes) {
   }));
   return liste;
 }
-// nom propre : sans espaces en trop, majuscule au début, et l'écriture d'office si elle existe
+// nom propre : sans espaces en trop, majuscule au début
 function nomIntercalaire(brut, existants = INTERCALAIRES) {
   const t = String(brut || "").replace(/\s+/g, " ").trim().slice(0, 24);
   if (!t) return "";
@@ -74,11 +58,9 @@ function nomIntercalaire(brut, existants = INTERCALAIRES) {
 }
 const couleurIntercalaire = (i) => `c-${PASTELS[i % PASTELS.length]}`;
 let wakeLock = null;
-let toucheEchap = null;          // action de la touche Échap sur la page en cours
+let toucheEchap = null;
 
-/* =========================================================
-   Utilitaires
-   ========================================================= */
+// Utilitaires
 
 const esc = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -113,7 +95,6 @@ function toast(message) {
   toast.t = setTimeout(() => (el.hidden = true), 2600);
 }
 
-// aller("recette/abc") ouvre une page du carnet ; aller("") revient au carnet
 function aller(chemin, options) {
   outils.aller(chemin, options);
 }
@@ -140,7 +121,7 @@ function libelleSource(url) {
   return `Voir la recette sur ${hote}`;
 }
 
-// Nettoie les lignes collées depuis Insta ou un site ("- ", "• ", "1. ", "Étape 2 :")
+// Nettoie les lignes collées depuis Insta ou un site
 function lignes(texte, { numeros = false } = {}) {
   return texte
     .split("\n")
@@ -152,10 +133,7 @@ function lignes(texte, { numeros = false } = {}) {
     .filter(Boolean);
 }
 
-/* ---------- Photos ----------
-   Les photos sont stockées directement dans Firestore (en texte "data URL"),
-   ce qui évite Cloud Storage, devenu payant (plan Blaze obligatoire).
-   Un document Firestore est limité à 1 Mo, donc on réduit chaque photo. */
+// Photos
 
 function chargerImage(source) {
   return new Promise((resolve, reject) => {
@@ -200,25 +178,17 @@ async function preparerMiniature(source) {
   return redimensionner(await chargerImage(source), 480, 0.72);
 }
 
-/* =========================================================
-   Données Firestore
-   recettes/{id}                  titre, ingredients[], etapes[], source, notes,
-                                  photos[] (ids dans l'ordre), miniature, creeLe, modifieLe
-   recettes/{id}/photos/{photoId} data
-   ========================================================= */
+// Données Firestore
 
 const requeteRecettes = () => query(recettesCol(), orderBy("creeLe", "desc"));
 const versListe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 const empreinte = (liste) => JSON.stringify(liste.map((r) => [r.id, r.modifieLe?.seconds ?? 0, r.miniature?.length ?? 0]));
 
-/* Avant, le nombre de personnes trouvé sur une capture partait dans les notes.
-   On le reprend : la ligne quitte les notes et remplit « Pour combien de personnes ».
-   Une seule fois par carnet et par visite ; si l'enregistrement échoue, on réessaiera la prochaine fois. */
 const portionsReprises = new Set();
 function lignePortions(l) {
   const t = l.trim();
   if (!t || t.length > 60) return null;
-  if (/^pour\s+\d+$/i.test(t)) return nombreDePortions(t);            // « Pour 5 » (traduit de « Makes 5 »)
+  if (/^pour\s+\d+$/i.test(t)) return nombreDePortions(t); // "Pour 5" (traduit de "Makes 5")
   return PORTIONS.test(t) ? nombreDePortions(t.match(PORTIONS)[0]) : null;
 }
 function reprendrePortionsDesNotes(liste) {
@@ -267,8 +237,6 @@ async function chargerRecettes({ forcer = false } = {}) {
   return recettesCache;
 }
 
-// Récupère la version à jour ; ne réaffiche le carnet que si quelque chose a changé
-// et si on est toujours sur l'accueil sans être en train de chercher ou sélectionner.
 function actualiserEnArrierePlan() {
   const pour = carnetId;
   getDocsFromServer(requeteRecettes())
@@ -320,7 +288,6 @@ async function supprimerRecettes(liste, progression = () => {}) {
   }
 }
 
-// Copie des recettes (avec leurs photos) dans un autre carnet ; l'original ne bouge pas
 async function copierRecettes(liste, cibleId, progression = () => {}) {
   if (!navigator.onLine) throw new Error("Pas de connexion internet : impossible de copier pour l'instant");
   let i = 0;
@@ -347,7 +314,7 @@ async function copierRecettes(liste, cibleId, progression = () => {}) {
   }
 }
 
-// Fenêtre « Copier dans un autre carnet »
+// Fenêtre "Copier dans un autre carnet"
 function ficheCopier(liste, quandFini = () => {}) {
   const autres = carnets.filter((c) => c.id !== carnetId);
   const f = ouvrirFeuille({ titre: liste.length === 1 ? `Copier « ${liste[0].titre} »` : `Copier ${liste.length} recettes` });
@@ -382,10 +349,7 @@ function ficheCopier(liste, quandFini = () => {}) {
   });
 }
 
-
-/* =========================================================
-   Carnets (partagés comme les listes et les stocks)
-   ========================================================= */
+// Carnets (partagés comme les listes et les stocks)
 
 const MEMO_CARNET = "carnet-courant";
 const lireMemo = () => { try { return localStorage.getItem(MEMO_CARNET); } catch { return null; } };
@@ -404,7 +368,7 @@ function outilsCarnet() {
     </div>`;
 }
 
-// « Supprimer » si le carnet est à moi, « Quitter » s'il m'a été partagé
+// "Supprimer" si le carnet est à moi, "Quitter" s'il m'a été partagé
 function boutonSupprimerCarnet() {
   const c = carnet();
   if (!c) return "";
@@ -438,7 +402,7 @@ function brancherChoix() {
 function changerCarnet(id) {
   if (id === carnetId) return;
   carnetId = id;
-  affiche("carnets", id);   // pour le petit rond « nouveau » du dock
+  affiche("carnets", id); // pour le petit rond "nouveau" du dock
   if (id) ecrireMemo(id);
   recettesCache = null;
   recherche = "";
@@ -464,11 +428,10 @@ function nouveauCarnet() {
 
 async function creerCarnet(nom) {
   try {
-    // (la promesse se termine quand le carnet est bien enregistré sur le serveur)
     const id = await creerPartage("carnets", { name: nom });
     ecrireMemo(id);
     if (carnets.some((c) => c.id === id)) changerCarnet(id);
-    else carnetVoulu = id;   // il s'ouvrira dès qu'il arrive par l'écoute
+    else carnetVoulu = id;
     toastSite(`Carnet « ${nom} » créé.`);
   } catch (e) { console.error(e); toastSite("Création impossible. Réessaie."); }
 }
@@ -503,9 +466,7 @@ function pageSansCarnet() {
   $id("creer-carnet").addEventListener("click", (e) => { e.currentTarget.disabled = true; creerCarnet("Carnet de recettes"); });
 }
 
-/* =========================================================
-   Routeur (page interne d'après cheminCourant)
-   ========================================================= */
+// Routeur (page interne d'après cheminCourant)
 
 async function route() {
   libererEcran();
@@ -525,9 +486,7 @@ async function route() {
   }
 }
 
-/* =========================================================
-   Pages
-   ========================================================= */
+// Pages
 
 async function pageAccueil() {
   outils.titre(nomCarnet());
@@ -636,7 +595,7 @@ async function pageAccueil() {
   };
   toucheEchap = () => modeSelection && quitterSelection();
 
-  // les onglets du classeur : « Toutes » puis un par intercalaire, avec leur nombre de recettes
+  // les onglets du classeur
   const dessinerOnglets = () => {
     const noms = intercalairesDu(recettes);
     const nb = (n) => recettes.filter((r) => categoriesDe(r).includes(n)).length;
@@ -687,9 +646,9 @@ async function pageAccueil() {
     majSelection();
   };
 
-  /* ---- appui long pour sélectionner (téléphone) ---- */
-  let appui = null;          // { minuteur, x, y }
-  let ignorerClic = false;   // le clic qui suit un appui long ne doit pas ouvrir la recette
+  // appui long pour sélectionner (téléphone)
+  let appui = null; // { minuteur, x, y }
+  let ignorerClic = false;
   let dernierAppuiLong = 0;
 
   const appuiLong = (id) => {
@@ -726,7 +685,7 @@ async function pageAccueil() {
   grille.addEventListener("pointerup", annulerAppui);
   grille.addEventListener("pointercancel", annulerAppui);
 
-  // Android (appui long) et clic droit sur ordinateur : pas de menu, on sélectionne
+  // Android (appui long) et clic droit sur ordinateur
   grille.addEventListener("contextmenu", (e) => {
     const fiche = e.target.closest(".fiche");
     if (!fiche) return;
@@ -790,7 +749,7 @@ async function pageAccueil() {
         r.categories = mettre ? (avant.includes(nom) ? avant : [...avant, nom].slice(0, 12)) : avant.filter((c) => c !== nom);
       });
       dessiner();
-      // enregistrement en lot (les écritures se suivent, dans l'ordre)
+      // enregistrement en lot
       const lot = choisies.map((r) => [r.id, [...r.categories]]);
       ecritures = ecritures.then(async () => {
         const batch = writeBatch(db);
@@ -873,7 +832,7 @@ async function pageRecette(id) {
              <div class="photos" id="photos">
                ${r.photos
                  .map((pid, i) => {
-                   // la miniature s'affiche tout de suite, la vraie photo arrive juste après
+                   // la miniature s'affiche tout de suite
                    const src = photosCache.get(pid) || (i === 0 ? r.miniature : "");
                    return `<img data-photo="${esc(pid)}" ${src ? `src="${esc(src)}"` : ""} alt="${esc(r.titre)}, photo ${i + 1}">`;
                  })
@@ -920,7 +879,7 @@ async function pageRecette(id) {
           r.ingredients.length
             ? `<ul class="liste-ingredients">
                  ${r.ingredients.map((ing) => {
-                   // « — Pour la sauce — » : un sous-titre, pas un ingrédient à cocher
+                   // "- Pour la sauce -" : un sous-titre, pas un ingrédient à cocher
                    const g = ing.match(/^—\s*(.+?)\s*—$/);
                    return g ? `<li class="ing-groupe">${esc(g[1])}</li>` : `<li><label><input type="checkbox"><span>${esc(ing)}</span></label></li>`;
                  }).join("")}
@@ -941,11 +900,11 @@ async function pageRecette(id) {
     </main>`;
 
   $id("copier-recette")?.addEventListener("click", () => ficheCopier([r]));
-  // « Adapter les quantités » : le convertisseur s'ouvre avec cette recette
+  // "Adapter les quantités" : le convertisseur s'ouvre avec cette recette
   racine.querySelector("[data-convertir]")?.addEventListener("click", () => {
     try {
       sessionStorage.setItem("convertir-recette", JSON.stringify({ carnetId, id: r.id, titre: r.titre, portions: r.portions ?? null, ingredients: r.ingredients }));
-    } catch { /* stockage indisponible : le convertisseur s'ouvre vide */ }
+    } catch { }
   });
 
   $id("supprimer-recette").addEventListener("click", async (e) => {
@@ -1008,7 +967,7 @@ async function pageRecette(id) {
 async function pageFormulaire(id = null) {
   outils.defiler(0);
   let r = null;
-  let photos = []; // { id, data } pour les photos enregistrées, { fichier, apercu } pour les nouvelles
+  let photos = [];
 
   if (id) {
     app.innerHTML = `<p class="chargement">Ouverture de la recette…</p>`;
@@ -1143,9 +1102,9 @@ async function pageFormulaire(id = null) {
     if (e.key === "Enter") { e.preventDefault(); ajouterIntercalaire(); }
   });
 
-  /* ---- Remplir automatiquement (capture ou texte collé) ---- */
+  // Remplir automatiquement (capture ou texte collé)
   const etatImport = $id("import-etat");
-  // traduit en français les morceaux d'une recette { titre, ingredients, etapes, portions, nutrition }
+  // traduit en français les morceaux d'une recette { titre, ingredients
   const traduireRecette = async (a, langue, afficher) => {
     a.portions = (a.portions || "")
       .replace(/^makes\s+(\d+(?:\s*-\s*\d+)?)/i, "Pour $1").replace(/^serves\s+(\d+(?:\s*-\s*\d+)?)/i, "Pour $1 personnes")
@@ -1208,7 +1167,7 @@ async function pageFormulaire(id = null) {
       </form>`;
     const form = f.corps.querySelector("form");
     if (!depuisCapture) setTimeout(() => form.texte.focus(), 50);
-    // langue du texte : si ce n'est pas du français, on propose (et on coche) la traduction
+    // langue du texte : si ce n'est pas du français
     const caseTraduire = form.querySelector(".import-traduire");
     let langue = null, coche = null;
     const majLangue = () => {
@@ -1390,7 +1349,7 @@ async function pageFormulaire(id = null) {
         p.data = data;
       }
 
-      // 2. la miniature de couverture (réutilisée si la couverture n'a pas changé)
+      // 2. la miniature de couverture
       bouton.textContent = "Enregistrement…";
       let miniature = null;
       if (photos.length) {
@@ -1487,7 +1446,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && toucheEchap && outils?.visible()) toucheEchap();
 });
 
-// l'écran allumé est coupé quand on change d'appli : on le redemande au retour
+// l'écran allumé est coupé quand on change d'appli
 document.addEventListener("visibilitychange", async () => {
   if (!racine) return;
   const interrupteur = $id("ecran");
@@ -1496,11 +1455,7 @@ document.addEventListener("visibilitychange", async () => {
   }
 });
 
-/* =========================================================
-   Démarrage
-   ========================================================= */
-
-// Appelée une seule fois par la coquille : prépare le carnet (même caché)
+// Démarrage
 export function demarrer(conteneur, outilsCoquille) {
   racine = conteneur;
   outils = outilsCoquille;

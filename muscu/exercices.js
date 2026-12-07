@@ -1,12 +1,4 @@
-// ==========================================
 // CATALOGUE D'EXERCICES (appli Muscu)
-// Pour en ajouter un : une ligne dans la liste ci-dessous.
-//   nom       nom affiché
-//   groupe    un des GROUPES (id)
-//   materiel  Barre, Haltères, Machine, Poulie, Poids du corps, Kettlebell, Élastique
-//   reps      répétitions proposées par défaut (texte : "10", "8-12", "30 s"…)
-// Sans lien vidéo, le bouton « Vidéo » ouvre une recherche YouTube sur l'exercice.
-// ==========================================
 
 export const GROUPES = [
     { id: "pecs",     nom: "Pectoraux",  couleur: "#e07a5f" },

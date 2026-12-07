@@ -1,12 +1,4 @@
-// ==========================================
 // FIRESTORE pour les applis
-// Exactement la bibliothèque Firestore, sauf que chaque ajout ou modification
-// dans le contenu d'un élément partagé (listes/{id}/articles/…, vehicules/{id}/entretiens/…)
-// le signale, pour allumer le petit rond « nouveau » chez les autres membres
-// (voir commun/nouveautes.js). Les suppressions ne comptent pas.
-//
-//   import { doc, addDoc, … } from "../commun/firestore.js";
-// ==========================================
 import * as F from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { signalerChemin } from "./nouveautes.js";
 export * from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";

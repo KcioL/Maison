@@ -1,7 +1,4 @@
-/* ==========================================
-   LOYER & CHARGES
-   Toutes les règles commencent par .vue-loyer : elles ne s'appliquent qu'à cette appli.
-   ========================================== */
+/* Loyer & charges */
 
 .vue-loyer .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-loyer .muet{ color: var(--text-muted); }

@@ -1,18 +1,4 @@
-// ==========================================
 // PARTAGE (stocks, listes, carnets de recettes)
-//
-// Tout ce qui se partage a la même forme dans la base :
-//   { name, ownerId, memberIds: [uid…], members: { uid: e-mail }, createdAt, …champs propres }
-// Le propriétaire choisit qui y a accès (par e-mail), chaque membre peut le quitter,
-// seul le propriétaire peut le renommer ou le supprimer.
-//
-//   ecouterMesPartages("listes", (liste) => …)    ce que je possède ou qu'on m'a partagé
-//   creerPartage("listes", { name, type })          crée, avec moi comme propriétaire
-//   ouvrirAcces({ collection, id, quoi, supprimerContenu })   panneau « Qui a accès »
-//   renommerPartage({ collection, partage, quoi })   petite fenêtre pour changer le nom
-//   supprimerOuQuitter({ collection, partage, quoi, supprimerContenu })
-//       propriétaire : supprime (avec tout son contenu) ; membre : quitte. Demande confirmation.
-// ==========================================
 import { db } from "./firebase.js";
 import { compte, chercherParEmail, nomDe, emailCle, envoyerVerification, actualiserVerification } from "./compte.js";
 import { esc, toast, ouvrirFeuille, boutonConfirmation, confirmer } from "./ui.js";
@@ -26,8 +12,6 @@ export function avatar(nom, uid) {
     return `<span class="avatar" style="background:${COULEURS[h % COULEURS.length]}">${esc((nom || "?").charAt(0).toUpperCase())}</span>`;
 }
 
-// Écoute en direct ce que je possède ou qu'on m'a partagé dans une collection.
-// Renvoie la fonction pour arrêter d'écouter.
 export function ecouterMesPartages(nomCollection, rappel, quandErreur) {
     const q = query(collection(db, nomCollection), where("memberIds", "array-contains", compte.uid));
     return onSnapshot(q, snap => {
@@ -56,7 +40,7 @@ function erreurPartage(e) {
     toast(e?.code === "permission-denied" ? "Action refusée : tu n'as peut-être plus accès." : "Modification impossible. Réessaie.");
 }
 
-// Renomme une liste, un stock, un carnet ou un programme (seul le propriétaire peut)
+// Renomme une liste, un stock, un carnet ou un programme
 export function renommerPartage({ collection: nomCollection, partage, quoi = "ceci" }) {
     if (!partage) return;
     if (!estProprietaire(partage)) { toast(`Seul le propriétaire peut renommer ${quoi}.`); return; }
@@ -77,9 +61,7 @@ export function renommerPartage({ collection: nomCollection, partage, quoi = "ce
     });
 }
 
-// Supprime (si je suis propriétaire) ou quitte (si je suis membre), après confirmation.
-//   partage : le document ({ id, name, ownerId, memberIds… })
-//   quoi    : "cette liste", "ce carnet"… (pour les phrases)
+// Supprime (si je suis propriétaire) ou quitte (si je suis membre)
 export async function supprimerOuQuitter({ collection: nomCollection, partage, quoi, supprimerContenu }) {
     if (!partage) return false;
     const ref = doc(db, nomCollection, partage.id);
@@ -108,10 +90,7 @@ export async function supprimerOuQuitter({ collection: nomCollection, partage, q
     } catch (e) { erreurPartage(e); return false; }
 }
 
-// Panneau « Qui a accès »
-//   collection : "stocks" | "listes" | "carnets"
-//   quoi       : "ce stock" | "cette liste" | "ce carnet" (pour les phrases)
-//   supprimerContenu : async (id) => supprime ce qu'il y a dedans (avant le document lui-même)
+// Panneau "Qui a accès"
 export function ouvrirAcces({ collection: nomCollection, id, quoi = "ceci", supprimerContenu }) {
     const ref = doc(db, nomCollection, id);
     let donnees = null;

@@ -1,10 +1,3 @@
-// ==========================================
-// GARAGE : modèles d'entretiens et de fiche technique par type de véhicule
-// Ce sont des valeurs indicatives : adapte-les au carnet de ton modèle.
-//   km    intervalle en kilomètres (null = pas d'alerte au kilométrage)
-//   mois  intervalle en mois (null = pas d'alerte au temps)
-//   valeur  rappel affiché sur l'entretien (pression, produit, quantité…)
-// ==========================================
 
 export const TYPES = [
     { id: "moto", nom: "Moto", emoji: "🏍️" },
@@ -77,14 +70,7 @@ export const CAPACITES = {
     autre: ["Huile", "Pneus (dimensions)", "Batterie"]
 };
 
-// ==========================================
-// PLANS PAR MODÈLE
-// Valeurs recherchées pour un modèle précis, avec leurs sources.
-// « verifier: true » = pas trouvé dans un document du constructeur
-// (source secondaire ou valeur habituelle) : l'appli affiche « à vérifier ».
-// Pour ajouter un modèle : copier un bloc, garder des noms d'entretien
-// identiques aux modèles génériques quand c'est la même chose.
-// ==========================================
+// Plans par modèle
 const p = (nom, km, mois, valeur = null, verifier = false) => ({ nom, km, mois, valeur, verifier });
 
 export const PLANS = [
@@ -188,15 +174,10 @@ export const PLANS = [
 export const plansPour = (type) => PLANS.filter(x => x.type === type);
 export const planDe = (id) => PLANS.find(x => x.id === id);
 
-// Texte « source » enregistré sur chaque entretien ajouté depuis un plan
+// Texte "source" enregistré sur chaque entretien ajouté depuis un plan
 export const sourcePlan = (plan, e) => `${plan.titre}${e.verifier ? " · à vérifier" : ""}`.slice(0, 120);
 
-// ==========================================
-// RECONNAÎTRE LES ENTRETIENS DANS UNE INTERVENTION
-// « Révision : vidange, filtre à huile, bougies » -> Vidange…, Filtre à huile, Bougies
-// Chaque règle : [motif dans le NOM de l'entretien, motif dans le TEXTE de l'intervention].
-// La première règle dont le motif de nom correspond s'applique (les plus précises d'abord).
-// ==========================================
+// Reconnaître les entretiens dans une intervention
 export const normaliser = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/['’]/g, " ");
 const REGLES = [
     [/prechauffage/, /prechauffage/],

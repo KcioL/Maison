@@ -1,16 +1,8 @@
-/* =========================================================
-   TRADUCTION EN FRANÇAIS (gratuite)
-   - Chrome sur ordinateur : traducteur intégré au navigateur
-     (Translator API), sur l'appareil, sans limite.
-   - Ailleurs (iPhone, Android…) : service gratuit MyMemory
-     (api.mymemory.translated.net), sans compte.
-     Limite : environ 5 000 caractères par jour et par connexion internet,
-     soit 2 à 4 recettes par jour.
-   ========================================================= */
+// TRADUCTION EN FRANÇAIS (gratuite)
 
 export const LANGUES = { fr: "français", en: "anglais", es: "espagnol", it: "italien", pt: "portugais", de: "allemand" };
 
-// Mots très courants de chaque langue (dont ceux de la cuisine)
+// Mots très courants de chaque langue
 const MOTS = {
   fr: "le la les de des du et un une pour avec dans sur au aux est ou à cuire mélanger ajouter faire minutes cuillère sel poivre four farine sucre beurre oeufs œufs puis pendant",
   en: "the and of with for to in on cup cups tsp tbsp until till minutes add mix bake cook heat stir salt pepper oven flour sugar butter eggs then into chopped",
@@ -21,7 +13,7 @@ const MOTS = {
 };
 const ENSEMBLES = Object.fromEntries(Object.entries(MOTS).map(([l, m]) => [l, new Set(m.split(" "))]));
 
-// Langue du texte, ou null si on ne sait pas (texte trop court)
+// Langue du texte, ou null si on ne sait pas
 export function detecterLangue(texte) {
   const mots = String(texte || "").toLowerCase().match(/\p{L}+/gu) || [];
   if (mots.length < 4) return null;
@@ -36,8 +28,7 @@ export function detecterLangue(texte) {
   return scores.fr >= score * 0.8 ? "fr" : meilleure;
 }
 
-/* ---------- Unités ---------- */
-// Avant : des noms complets, mieux compris par les traducteurs
+// Unités
 function preparer(l) {
   return l
     .replace(/\b(\d+(?:[.,]\d+)?)\s*tbsps?\b\.?/gi, "$1 tablespoons")
@@ -52,30 +43,29 @@ function finir(l) {
     .replace(/\b(?:cuill[eè]res?|cuil\.?|c\.)\s*(?:à|a)\s*(?:caf[eé]|th[eé]|c\.?)(?=\s|$|[,.;)])/gi, "c. à c.")
     .replace(/\b(?:tablespoons?|cucharadas?|cucchiai[o]?|colheres? de sopa|essl[oö]ffel)\b/gi, "c. à s.")
     .replace(/\b(?:teaspoons?|cucharaditas?|cucchiaini?|colheres? de ch[aá]|teel[oö]ffel)\b/gi, "c. à c.")
-    .replace(/(\d)\.(\d)/g, "$1,$2")              // 1.5 -> 1,5
+    .replace(/(\d)\.(\d)/g, "$1,$2") // 1.5 -> 1,5
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/* ---------- Traducteur de Chrome (ordinateur) ---------- */
+// Traducteur de Chrome (ordinateur)
 async function traducteurChrome(source) {
   try {
     if (!("Translator" in self)) return null;
-    // seulement s'il est déjà installé (sinon il faudrait télécharger un modèle) ; jamais plus de 3 s d'attente
     const delai = (ms) => new Promise((_, ko) => setTimeout(() => ko(new Error("délai")), ms));
     const dispo = await Promise.race([self.Translator.availability({ sourceLanguage: source, targetLanguage: "fr" }), delai(3000)]);
     if (dispo !== "available") return null;
     return await Promise.race([self.Translator.create({ sourceLanguage: source, targetLanguage: "fr" }), delai(3000)]);
   } catch {
-    return null;   // pas disponible ici (ou il faut un clic pour le télécharger)
+    return null;
   }
 }
 
-/* ---------- MyMemory (partout) ---------- */
+// MyMemory (partout)
 class QuotaAtteint extends Error {}
 const decoder = (s) => { const t = document.createElement("textarea"); t.innerHTML = s; return t.value; };
 async function myMemory(texte, source) {
-  // 500 octets maximum par demande : les lignes trop longues sont coupées aux phrases
+  // 500 octets maximum par demande
   const morceaux = [];
   let courant = "";
   for (const phrase of texte.split(/(?<=[.!?;])\s+/)) {
@@ -97,16 +87,14 @@ async function myMemory(texte, source) {
   return traduits.join(" ");
 }
 
-/* ---------- Traduire une liste de lignes ----------
-   lignes : tableau de textes ; renvoie le même nombre de lignes, en français.
-   progres(fait, total) pour afficher l'avancement. */
+// Traduire une liste de lignes
 export async function traduireLignes(lignes, source, progres = () => {}) {
   const chrome = await traducteurChrome(source);
   const resultat = new Array(lignes.length);
   let fait = 0;
   const total = lignes.filter((l) => l && l.trim()).length;
   const une = async (l) => {
-    // « — Pour la sauce — » : on ne traduit que le nom
+    // "- Pour la sauce -" : on ne traduit que le nom
     const g = l.match(/^—\s*(.+?)\s*—$/);
     const texte = preparer(g ? g[1] : l);
     let t;

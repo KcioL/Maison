@@ -1,19 +1,4 @@
-// ==========================================
 // MUSCU : programmes, séances et mode séance avec minuteur de repos
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Pages internes :
-//   #/muscu                  le programme (liste des séances)
-//   #/muscu/seance/<id>      modifier une séance (ses exercices)
-//   #/muscu/go/<id>          faire la séance (séries à cocher, minuteur de repos)
-//
-// Données (partagées comme les listes) :
-//   programmes/{id}                      name, ownerId, memberIds, members, createdAt
-//   programmes/{id}/seances/{id}         nom, ordre, exercices[], modifieLe, modifiePar
-//   exercice : { id, nom, groupe, series, reps, poids, repos, video, note }
-//   exercicesPerso/{id}                  exercices créés par les membres du site,
-//                                        visibles par tout le monde dans le catalogue
-// ==========================================
 import { affiche } from "../commun/nouveautes.js";
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
@@ -29,11 +14,11 @@ const S = {
     programmes: [], charge: false, programmeId: null, voulu: null,
     seances: [], seancesChargees: false, arreterSeances: null,
     chemin: "",
-    go: null,          // séance en cours : { sid, index, faites: {i: [bool]}, poids: {i: n} }
-    minuteur: null,    // repos en cours : { fin, total }
+    go: null,
+    minuteur: null, // repos en cours : { fin, total }
     verrouEcran: null,
-    persos: [],        // exercices ajoutés par les membres du site (base de données)
-    majCatalogue: null // redessine le catalogue ouvert quand la liste change
+    persos: [],
+    majCatalogue: null
 };
 const MEMO_PROG = "muscu-programme", MEMO_GO = "muscu-seance-en-cours";
 const lire = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -44,7 +29,7 @@ const seancesCol = (pid = S.programmeId) => collection(db, "programmes", pid, "s
 const seance = (sid) => S.seances.find(s => s.id === sid);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-// ---------- Catalogue : exercices intégrés + exercices ajoutés par les membres ----------
+// Catalogue : exercices intégrés + exercices ajoutés par les membres
 const normaliser = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const cleExercice = (nom) => normaliser(nom).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "exercice";
 const MATERIELS = ["Poids du corps", "Haltères", "Barre", "Machine", "Poulie", "Kettlebell", "Élastique", "Autre"];
@@ -53,7 +38,7 @@ function catalogueComplet() {
     const connus = new Set(CATALOGUE.map(x => normaliser(x.nom)));
     const persos = S.persos.filter(x => !connus.has(normaliser(x.nom)));
     const ordre = (gid) => { const i = GROUPES.findIndex(g => g.id === gid); return i < 0 ? 99 : i; };
-    // rangé par muscle (dans l'ordre des catégories), en gardant l'ordre de chaque groupe
+    // rangé par muscle (dans l'ordre des catégories)
     return [...CATALOGUE, ...persos].sort((a, b) => ordre(a.groupe) - ordre(b.groupe));
 }
 
@@ -65,7 +50,7 @@ function ecouterPersos() {
     }, err => console.warn("exercices perso", err));
 }
 
-// Ajoute un exercice au catalogue de tout le monde (si son nom n'existe pas déjà)
+// Ajoute un exercice au catalogue de tout le monde
 async function publierExercice({ nom, groupe: g, materiel, reps, video }) {
     const cle = cleExercice(nom);
     if (catalogueComplet().some(x => normaliser(x.nom) === normaliser(nom)) || S.persos.some(x => x.id === cle)) {
@@ -81,7 +66,7 @@ async function publierExercice({ nom, groupe: g, materiel, reps, video }) {
     } catch (e) { console.error(e); toast("L'exercice est dans ta séance, mais n'a pas pu être ajouté au catalogue."); }
 }
 
-// ---------- Mise en forme ----------
+// Mise en forme
 function fmtRepos(s) {
     s = Math.round(s || 0);
     if (s < 60) return `${s} s`;
@@ -91,7 +76,7 @@ function fmtRepos(s) {
 const fmtPoids = (p) => (typeof p === "number" ? `${p.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg` : "");
 const fmtMinuteur = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-// durée d'une série selon les répétitions ("10", "8-12", "45 s", "1 min")
+// durée d'une série selon les répétitions
 function dureeSerie(reps) {
     const t = String(reps || "").toLowerCase();
     const n = Math.max(...(t.match(/\d+([.,]\d+)?/g) || ["10"]).map(x => parseFloat(x.replace(",", "."))));
@@ -106,7 +91,7 @@ function dureeSeance(exos) {
 const totalSeries = (exos) => exos.reduce((t, e) => t + (e.series || 0), 0);
 const pastille = (g) => `<span class="mu-pastille" style="--c:${groupe(g).couleur}">${esc(groupe(g).nom)}</span>`;
 
-// ---------- Écoute des données ----------
+// Écoute des données
 function ecouterProgrammes() {
     ecouterMesPartages("programmes", liste => {
         const premier = !S.charge;
@@ -126,10 +111,9 @@ function ouvrirProgramme(pid) {
     const avant = S.programmeId;
     S.arreterSeances?.(); S.arreterSeances = null;
     S.programmeId = pid; S.seances = []; S.seancesChargees = false;
-    affiche("programmes", pid);   // pour le petit rond « nouveau » du dock
+    affiche("programmes", pid); // pour le petit rond "nouveau" du dock
     if (pid) ecrire(MEMO_PROG, pid);
     // en changeant de programme, on revient à sa liste de séances
-    // (au premier chargement, on garde la page demandée, par exemple une séance en cours)
     if (S.chemin && avant) outils.aller("", { remplacer: true }); else rendre();
     if (pid) ecouterSeances(pid, 0);
 }
@@ -142,14 +126,14 @@ function ecouterSeances(pid, essai) {
         // pas de redessin pendant qu'on tape dans un champ de la page
         if (!(zone.contains(document.activeElement) && document.activeElement.matches("input, textarea"))) rendre();
     }, err => {
-        // juste après une création ou un partage, le serveur peut ne pas encore connaître le programme
+        // juste après une création ou un partage
         if (err.code === "permission-denied" && essai < 4 && pid === S.programmeId) {
             setTimeout(() => { if (pid === S.programmeId) ecouterSeances(pid, essai + 1); }, 800 * (essai + 1));
         } else console.error("séances", err);
     });
 }
 
-// ---------- Écriture ----------
+// Écriture
 async function enregistrerExercices(sid, exercices) {
     try {
         await updateDoc(doc(seancesCol(), sid), { exercices, modifieLe: Date.now(), modifiePar: compte.uid });
@@ -202,7 +186,7 @@ async function nouvelleSeance() {
     } catch (e) { console.error(e); toast("Création impossible. Réessaie."); }
 }
 
-// ---------- Pages ----------
+// Pages
 function rendre() {
     if (!zone) return;
     const [page, sid] = S.chemin.split("/");
@@ -322,7 +306,7 @@ function pageSeance(sid) {
     nom.addEventListener("keydown", e => { if (e.key === "Enter") nom.blur(); });
 }
 
-// ---------- Mode séance ----------
+// Mode séance
 function etatGo(sid) {
     if (!S.go || S.go.sid !== sid) {
         let memo = null;
@@ -401,7 +385,7 @@ function cocherSerie(k) {
         const finiTout = exos.every((x, j) => (S.go.faites[j] || []).filter(Boolean).length >= x.series);
         if (finiTout) { arreterMinuteur(); toast("Toutes les séries sont faites, bravo ! 💪"); }
         else lancerMinuteur(e.repos || 60);
-        if (finiExo && !finiTout && i < exos.length - 1) S.go.index = i + 1;   // on passe à l'exercice suivant
+        if (finiExo && !finiTout && i < exos.length - 1) S.go.index = i + 1; // on passe à l'exercice suivant
         memoriserGo();
     }
     pageGo(S.go.sid);
@@ -429,7 +413,7 @@ async function terminerSeance() {
     outils.aller("");
 }
 
-// ---------- Minuteur de repos ----------
+// Minuteur de repos
 let tic = null, audio = null;
 function lancerMinuteur(secondes) {
     S.minuteur = { fin: Date.now() + secondes * 1000, total: secondes };
@@ -468,14 +452,14 @@ function sonner() {
     } catch { }
 }
 
-// ---------- Écran allumé pendant la séance ----------
+// Écran allumé pendant la séance
 async function garderEcranAllume() {
     if (S.verrouEcran || !("wakeLock" in navigator) || !outils.visible()) return;
     try { S.verrouEcran = await navigator.wakeLock.request("screen"); S.verrouEcran.addEventListener?.("release", () => { S.verrouEcran = null; }); } catch { }
 }
 function liberer() { S.verrouEcran?.release?.().catch(() => { }); S.verrouEcran = null; }
 
-// ---------- Fiche d'un exercice (ajout / modification) ----------
+// Fiche d'un exercice (ajout / modification)
 const REPOS = [30, 45, 60, 90, 120, 180];
 function ficheExercice({ titre, exo, quandValide, nouveauPerso = false }) {
     const f = ouvrirFeuille({ titre });
@@ -597,7 +581,7 @@ function ouvrirCatalogue(sid) {
     setTimeout(() => recherche.focus(), 50);
 }
 
-// ---------- Actions ----------
+// Actions
 function brancherActions() {
     racine.addEventListener("click", async (ev) => {
         const b = ev.target.closest("button"); if (!b || !zone.contains(b) && !racine.querySelector("#mu-minuteur").contains(b)) return;
@@ -652,7 +636,7 @@ function brancherActions() {
     });
 }
 
-// ---------- Cycle de vie (coquille) ----------
+// Cycle de vie (coquille)
 export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur;
     outils = outilsCoquille;
@@ -662,7 +646,7 @@ export function demarrer(conteneur, outilsCoquille) {
     rendre();
     ecouterProgrammes();
     ecouterPersos();
-    // l'écran allumé est coupé quand on change d'appli sur le téléphone : on le redemande au retour
+    // l'écran allumé est coupé quand on change d'appli sur le téléphone
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && S.chemin.startsWith("go/") && outils.visible()) garderEcranAllume();
     });

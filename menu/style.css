@@ -1,9 +1,4 @@
-/* ==========================================
-   MENU (page d'accueil)
-   Toutes les règles commencent par .vue-menu : elles ne s'appliquent
-   qu'à cette appli et ne débordent pas sur les autres.
-   Pour ajouter une règle, garde ce préfixe (.vue-menu .ma-classe { … }).
-   ========================================== */
+/* MENU (page d'accueil) */
 
 .vue-menu .menu-header{ text-align: center; margin: 2rem 0 3rem; }
 .vue-menu .menu-header p{ color: var(--text-main); opacity: 0.75; font-weight: 500; margin-top: 0.4rem; }
@@ -62,7 +57,6 @@
 }
 .vue-menu .app-tile.nouveau .app-tile-point{ transform: scale(1); }
 
-
 @media (max-width: 700px) {
     /* Menu : une ligne compacte par appli, toute la carte est cliquable */
     .vue-menu .menu-header{ margin: 0.3rem 0 1.5rem; }
@@ -82,7 +76,6 @@
     .vue-menu .app-tile-go::after{ content: "›"; font-size: 1.8rem; line-height: 1; color: var(--text-muted); }
 }
 
-/* Sur écran tactile, pas d'effet « soulevé » qui reste collé après un appui */
 @media (hover: none) {
     .vue-menu a.app-tile:hover{ transform: none; border-color: transparent; }
     .vue-menu a.app-tile:active{ transform: scale(0.98); }

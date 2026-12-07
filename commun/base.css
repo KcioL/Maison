@@ -1,29 +1,24 @@
-/* ==========================================
-   STYLE GLOBAL DE LA PAGE
-   Palette (clair / sombre), photo de fond et réglages communs.
-   Le style « cosy » partagé par Menu, Dashboard et Stock est dans maison.css.
-   Chaque appli a ensuite son propre style.css, limité à sa vue.
-   ========================================== */
+/* Style global de la page */
 
 :root {
-    /* --- PALETTE COSY & CHALEUREUSE --- */
-    --bg-color: #fdfbf7;      /* Un blanc cassé/crème très doux */
+    /* Palette cosy & chaleureuse */
+    --bg-color: #fdfbf7; /* Un blanc cassé/crème très doux */
     --card-bg: #ffffff;
-    --text-main: #4a443c;     /* Un marron/gris chaud */
-    --text-muted: #a3988f;    /* Un gris taupe doux */
+    --text-main: #4a443c; /* Un marron/gris chaud */
+    --text-muted: #a3988f; /* Un gris taupe doux */
     
     /* Couleur d'accentuation (boutons, icônes) */
-    --accent: #e07a5f;        /* Terracotta / pêche chaleureux */
+    --accent: #e07a5f; /* Terracotta / pêche chaleureux */
     --accent-hover: #cc654a;
     
     /* Design global */
-    --border-radius: 24px;    /* Angles bien arrondis */
+    --border-radius: 24px; /* Angles bien arrondis */
     --card-shadow: 0 12px 35px rgba(138, 121, 104, 0.08); /* Ombre douce */
 
-    /* Couleur des cartes météo (pour faire ressortir les nuages blancs) */
+    /* Couleur des cartes météo */
     --weather-card-bg: #d4dde4; 
 
-    /* Voile posé sur la photo de fond (plus il est opaque, plus la page est claire) */
+    /* Voile posé sur la photo de fond */
     --overlay: rgba(253, 251, 247, 0.58);
 
     /* Champs, bordures et surfaces */
@@ -35,17 +30,17 @@
     --hover-bg: #f4eee8;
     --glass: rgba(255, 255, 255, 0.85);
     --glass-soft: rgba(255, 255, 255, 0.55);
-    --tint: #ffffff;              /* base des teintes colorées (color-mix) */
-    --strong-bg: #4a443c;         /* boutons foncés (Menu, Rechercher…) */
+    --tint: #ffffff; /* base des teintes colorées (color-mix) */
+    --strong-bg: #4a443c; /* boutons foncés (Menu, Rechercher...) */
     --strong-hover: #2d2924;
     --strong-text: #ffffff;
-    --on-accent: #ffffff;         /* texte posé sur la couleur d'accent */
+    --on-accent: #ffffff; /* texte posé sur la couleur d'accent */
     --scroll-thumb: #e0e0e0;
     --muted-icon: #cccccc;
     --weather-desc: #5a6268;
 }
 
-/* ---------- MODE SOMBRE (activé par commun/theme.js) ---------- */
+/* MODE SOMBRE (activé par commun/theme.js) */
 :root[data-theme="sombre"] {
     --bg-color: #1b1714;
     --card-bg: #26211d;
@@ -88,9 +83,7 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Image de fond avec un voile par-dessus.
-   Posée sur un calque fixe (et non background-attachment: fixed),
-   car les iPhone ne gèrent pas le fond fixe : l'image y apparaissait zoomée. */
+/* Image de fond avec un voile par-dessus */
 body::before {
     content: "";
     position: fixed;
@@ -113,14 +106,12 @@ body::before {
     }
 }
 
-/* Pas de zoom au double-tap ni de délai sur les boutons (utile sur téléphone) */
+/* Pas de zoom au double-tap ni de délai sur les boutons */
 a, button, input, select, label, textarea { touch-action: manipulation; }
 
-/* 16 px minimum dans les champs sur téléphone : sinon l'iPhone zoome dès qu'on tape */
+/* 16 px minimum dans les champs sur téléphone */
 @media (max-width: 700px) {
     input, select, textarea { font-size: 16px !important; }
 }
 
-/* Les messages « Chargement… » n'apparaissent que si le chargement dure :
-   quand les données arrivent vite (cache), on ne les voit pas clignoter */
 @keyframes apparait-si-lent { from { opacity: 0; } to { opacity: 1; } }

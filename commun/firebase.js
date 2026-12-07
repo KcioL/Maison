@@ -1,8 +1,4 @@
-// ==========================================
-// CONFIGURATION FIREBASE PARTAGÉE
-// Toutes les applis du site (dashboard, stock, recettes…) importent
-// app et db depuis ce fichier (../commun/firebase.js) : une seule base pour tout le site.
-// ==========================================
+// Configuration firebase partagée
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import {
     initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager
@@ -19,8 +15,6 @@ export const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 
-// Cache local : ce qui a déjà été ouvert reste consultable avec une connexion faible
-// (les recettes en cuisine, la liste de courses au magasin…).
 let base;
 try {
     base = initializeFirestore(app, {

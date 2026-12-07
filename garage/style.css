@@ -1,8 +1,4 @@
-/* ==========================================
-   GARAGE
-   Toutes les règles commencent par .vue-garage : elles ne s'appliquent
-   qu'à cette appli (sauf les fiches, en bas, qui s'ouvrent par-dessus la page).
-   ========================================== */
+/* Garage */
 
 .vue-garage .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-garage .muet{ color: var(--text-muted); }
@@ -162,7 +158,7 @@
 .feuille .ga-case{ display: flex; align-items: center; gap: 0.6rem; font-weight: 600; cursor: pointer; min-height: 44px; }
 .feuille .ga-case input{ width: 22px; height: 22px; accent-color: var(--accent); }
 
-/* ---------- Plans par modèle / origine des valeurs ---------- */
+/* Plans par modèle / origine des valeurs */
 .vue-garage .ga-plans, .feuille .ga-plans{ display: flex; flex-direction: column; gap: 0.4rem; width: 100%; }
 .vue-garage .ga-plan, .feuille .ga-plan{ display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; text-align: left; font: inherit; font-weight: 700; color: inherit; background: var(--field-bg); border: 1px solid transparent; border-radius: 12px; padding: 0.7rem 0.9rem; cursor: pointer; }
 .vue-garage .ga-plan:hover, .feuille .ga-plan:hover{ border-color: var(--accent); }
@@ -182,7 +178,7 @@
 .feuille .ga-sources ul{ margin: 0.3rem 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .feuille .ga-sources a{ color: var(--accent); overflow-wrap: anywhere; }
 
-/* ---------- Photo du véhicule ---------- */
+/* Photo du véhicule */
 .vue-garage .ga-vehicule-photo{
     position: relative; width: 64px; height: 64px; border-radius: 16px; border: 2px dashed var(--line);
     background: var(--field-bg); display: grid; place-items: center; cursor: pointer; padding: 0; color: inherit; overflow: visible;
@@ -198,7 +194,7 @@
     .vue-garage .ga-vehicule-photo{ width: 56px; height: 56px; }
 }
 
-/* ---------- Intervention : entretiens concernés ---------- */
+/* Intervention : entretiens concernés */
 .feuille .ga-lies{ border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
 .feuille .ga-lies legend{ font-weight: 700; padding: 0; margin-bottom: 0.2rem; }
 .feuille .ga-lies-puces{ display: flex; flex-wrap: wrap; gap: 0.4rem; }

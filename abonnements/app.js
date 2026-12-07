@@ -1,12 +1,4 @@
-// ==========================================
-// ABONNEMENTS : suivi des abonnements (Netflix, salle de sport…)
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Données (partagées comme les listes) :
-//   abonnements/{id}                 une liste d'abonnements (name, ownerId, memberIds…)
-//   abonnements/{id}/lignes/{id}     nom, montant, frequence, prochaine, categorie,
-//                                    payePar, actif, note, creeLe, modifiePar
-// ==========================================
+// ABONNEMENTS : suivi des abonnements
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -58,7 +50,7 @@ const lignesCol = (gid = S.gid) => collection(db, "abonnements", gid, "lignes");
 const euros = (n) => { const v = Math.round((n || 0) * 100) / 100; return v.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(v) ? 0 : 2 }); };
 const parMois = (l) => (l.montant || 0) * freq(l.frequence).parMois;
 
-// ---------- Dates de renouvellement ----------
+// Dates de renouvellement
 const aujourdHui = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 const versDate = (s) => { if (!s) return null; const d = new Date(s + "T00:00:00"); return isNaN(d) ? null : d; };
 function ajouter(d, f) {
@@ -73,7 +65,7 @@ function ajouter(d, f) {
     }
     return r;
 }
-// prochaine échéance à partir d'aujourd'hui (la date enregistrée avance toute seule)
+// prochaine échéance à partir d'aujourd'hui
 function prochaine(l) {
     let d = versDate(l.prochaine);
     if (!d) return null;
@@ -91,7 +83,7 @@ function quand(d) {
     return "le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: j > 300 ? "numeric" : undefined });
 }
 
-// ---------- Rendu ----------
+// Rendu
 function rendre() {
     if (!zone) return;
     const entete = `<header><h1 class="titre-logo"><img src="commun/logos/abonnements-192.png" alt="" width="48" height="48"> Abonnements</h1></header>`;
@@ -119,7 +111,7 @@ function rendre() {
     actifs.forEach(l => { const p = (l.payePar || "").trim(); if (p) parPayeur[p] = (parPayeur[p] || 0) + parMois(l); });
     const payeurs = Object.entries(parPayeur).sort((a, b) => b[1] - a[1]);
 
-    // tous les abonnements : actifs triés par prochaine échéance, puis ceux en pause
+    // tous les abonnements : actifs triés par prochaine échéance
     const ordre = [...S.lignes].sort((a, b) => {
         if ((a.actif !== false) !== (b.actif !== false)) return a.actif !== false ? -1 : 1;
         const da = prochaine(a), dbb = prochaine(b);
@@ -186,7 +178,7 @@ function rendre() {
     sel.brancher(zone);
 }
 
-// ---------- Fiche d'un abonnement ----------
+// Fiche d'un abonnement
 function fiche(ligne) {
     const nouveau = !ligne;
     const l = ligne || { nom: "", montant: null, frequence: "mois", prochaine: null, categorie: "streaming", payePar: compte.nom || "", actif: true, note: null };
@@ -228,7 +220,7 @@ function fiche(ligne) {
     });
 }
 
-// ---------- Données ----------
+// Données
 function ouvrir(groupe) {
     const gid = groupe?.id || null;
     if (gid === S.gid) { rendre(); return; }
@@ -256,7 +248,7 @@ async function vider(gid) {
     }
 }
 
-// ---------- Cycle de vie (coquille) ----------
+// Cycle de vie (coquille)
 export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur; outils = outilsCoquille;
     zone = racine.querySelector("#ab-app");

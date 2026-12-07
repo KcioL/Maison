@@ -1,8 +1,4 @@
-/* ==========================================
-   MEUBLES
-   Toutes les règles commencent par .vue-meubles : elles ne s'appliquent
-   qu'à cette appli (sauf les fiches, en bas, qui s'ouvrent par-dessus la page).
-   ========================================== */
+/* Meubles */
 
 .vue-meubles .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-meubles .muet{ color: var(--text-muted); }
@@ -29,7 +25,7 @@
 }
 .vue-meubles .mb-icone:hover{ background: var(--hover-bg); }
 
-/* ---------- Résumé et filtres ---------- */
+/* Résumé et filtres */
 .vue-meubles .mb-resume{
     max-width: 1100px; margin: 0 auto 0.9rem; display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 0.8rem 1.2rem;
 }
@@ -45,7 +41,7 @@
 .vue-meubles .mb-puce.petite{ min-height: 36px; font-size: 0.84rem; padding: 0.3rem 0.8rem; }
 .vue-meubles .mb-puce.actif{ background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-/* ---------- Grille des meubles ---------- */
+/* Grille des meubles */
 .vue-meubles .mb-grille{
     list-style: none; margin: 0 auto; padding: 0; max-width: 1100px;
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem;
@@ -66,7 +62,7 @@
 .vue-meubles .mb-prix{ font-weight: 800; font-size: 1.05rem; margin-top: 0.15rem; }
 .vue-meubles .mb-prix em{ font-style: normal; font-size: 0.78rem; font-weight: 800; color: #2f8a55; background: rgba(47, 138, 85, 0.12); border-radius: 999px; padding: 0.05rem 0.4rem; }
 
-/* ---------- Fiche d'un meuble ---------- */
+/* Fiche d'un meuble */
 .vue-meubles .mb-barre{ max-width: 1000px; margin: 0 auto 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .vue-meubles .mb-retour{
     display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 12px;
@@ -143,7 +139,7 @@
     .vue-meubles .mb-prix-ligne .mb-bouton{ margin-left: 0; width: 100%; }
 }
 
-/* ---------- Fiches (par-dessus la page) ---------- */
+/* Fiches (par-dessus la page) */
 .feuille .mb-form{ display: flex; flex-direction: column; gap: 0.9rem; }
 .feuille .mb-form2{ display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .feuille .mb-form2 > *{ min-width: 0; }

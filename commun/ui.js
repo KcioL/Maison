@@ -1,13 +1,4 @@
-// ==========================================
-// PETITS OUTILS D'INTERFACE COMMUNS
-//   toast("…")              message en bas de l'écran
-//   ouvrirFeuille({ titre }) panneau par-dessus la page (bas de l'écran sur téléphone,
-//                           au centre sur ordinateur) ; renvoie { corps, fermer }
-//   confirmer({ … })        fenêtre « Annuler / Supprimer » ; renvoie true si confirmé
-//   demanderTexte({ … })    fenêtre pour saisir un nom ; renvoie le texte ou null
-//   esc(texte)              texte sûr à insérer dans du HTML
-// Styles dans coquille.css (.toast-site, .feuille…)
-// ==========================================
+// Petits outils d'interface communs
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -35,8 +26,7 @@ export function ouvrirFeuille({ titre, quandFerme } = {}) {
     const feuille = fond.querySelector(".feuille");
     const corps = fond.querySelector(".feuille-corps");
 
-    // Téléphone : quand le clavier s'ouvre, la fenêtre se cale sur la partie visible de l'écran
-    // (sinon, sur iPhone, elle reste en bas, cachée derrière le clavier).
+    // Téléphone : quand le clavier s'ouvre
     const vv = window.visualViewport;
     const ajuster = () => {
         if (!vv) return;
@@ -63,8 +53,6 @@ export function ouvrirFeuille({ titre, quandFerme } = {}) {
         quandFerme?.();
     };
     const surTouche = (e) => { if (e.key === "Escape") fermer(); };
-    // On ne ferme en touchant le fond que si le clic a COMMENCÉ sur le fond :
-    // sélectionner du texte dans un champ et relâcher la souris dehors ne ferme plus la fenêtre.
     let appuiSurFond = false;
     fond.addEventListener("pointerdown", (e) => { appuiSurFond = e.target === fond; });
     fond.addEventListener("click", (e) => { if (e.target === fond && appuiSurFond) fermer(); appuiSurFond = false; });
@@ -74,8 +62,7 @@ export function ouvrirFeuille({ titre, quandFerme } = {}) {
     return { fond, feuille, corps, fermer, titre: (t) => { fond.querySelector("h2").textContent = t; } };
 }
 
-// Fenêtre de confirmation : renvoie une promesse (true si confirmé)
-//   await confirmer({ titre, message, bouton: "Supprimer", danger: true })
+// Fenêtre de confirmation : renvoie une promesse
 export function confirmer({ titre, message, bouton = "Confirmer", danger = false }) {
     return new Promise(resolve => {
         let reponse = false;
@@ -93,8 +80,7 @@ export function confirmer({ titre, message, bouton = "Confirmer", danger = false
     });
 }
 
-// Petite fenêtre pour saisir un nom : renvoie le texte, ou null si on annule
-//   await demanderTexte({ titre, etiquette, valeur, exemple, bouton })
+// Petite fenêtre pour saisir un nom
 export function demanderTexte({ titre, etiquette = "Nom", valeur = "", exemple = "", bouton = "Valider", max = 60 }) {
     return new Promise(resolve => {
         let texte = null;
@@ -115,7 +101,7 @@ export function demanderTexte({ titre, etiquette = "Nom", valeur = "", exemple =
     });
 }
 
-// Bouton « en deux temps » : un premier appui arme, un second confirme (4 s)
+// Bouton "en deux temps" : un premier appui arme, un second confirme
 export function boutonConfirmation(bouton, texteConfirmer, action) {
     const texte = bouton.textContent;
     let arme = false, t;

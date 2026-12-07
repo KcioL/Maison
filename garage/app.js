@@ -1,23 +1,4 @@
-// ==========================================
 // GARAGE : carnet d'entretien des véhicules
-// Appli chargée dans la page principale (voir commun/coquille.js).
-//
-// Pages internes :
-//   #/garage              les entretiens et leurs alertes
-//   #/garage/fiche        fiche technique (pressions, capacités, références)
-//   #/garage/historique   historique des révisions
-//
-// Données (partagées comme les listes) :
-//   vehicules/{id}                     un véhicule (name, ownerId, memberIds…)
-//   vehicules/{id}/donnees/fiche       type, marque, modele, annee, immat, km, kmLe,
-//                                      pneusAv, pneusAr, capacites [{id, nom, valeur}]
-//   vehicules/{id}/entretiens/{id}     nom, intervalleKm, intervalleMois, dernierKm,
-//                                      derniereDate, valeur, note, ordre, source
-//                                      (source : d'où viennent les valeurs, voir modeles.js)
-//                                      rappelLe : rappel mis dans l'agenda du téléphone (AAAA-MM-JJTHH:MM)
-//   vehicules/{id}/historique/{id}     date, km, titre, details, cout, lieu, entretienId
-//   vehicules/{id}/donnees/photo       data (photo réduite en data URL, facultative)
-// ==========================================
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -44,7 +25,7 @@ const ref = {
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-// ---------- Mise en forme ----------
+// Mise en forme
 const km = (n) => n == null ? "—" : `${Math.round(n).toLocaleString("fr-FR")} km`;
 const euros = (n) => { const v = Math.round((n || 0) * 100) / 100; return v.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(v) ? 0 : 2 }); };
 const bar = (n) => n == null ? "—" : `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} bar`;
@@ -60,8 +41,7 @@ function plusMois(s, n) {
 const entier = (v) => { if (v === "" || v == null) return null; const n = parseInt(String(v).replace(/\s/g, ""), 10); return Number.isFinite(n) && n >= 0 ? n : null; };
 const decimal = (v) => { if (v === "" || v == null) return null; const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
 
-// ---------- État d'un entretien (alerte) ----------
-// renvoie { niveau: "retard" | "bientot" | "jamais" | "ok", texte, avance (0 à 1) }
+// État d'un entretien (alerte)
 function etat(e) {
     const kmActuel = S.fiche.km;
     const jamais = e.dernierKm == null && !e.derniereDate;
@@ -91,9 +71,7 @@ const RANG = { retard: 0, bientot: 1, jamais: 2, ok: 3 };
 const ETIQUETTE = { retard: "En retard", bientot: "Bientôt", jamais: "À renseigner", ok: "OK" };
 const rappelIntervalle = (e) => [e.intervalleKm ? `tous les ${km(e.intervalleKm)}` : "", e.intervalleMois ? (e.intervalleMois === 1 ? "tous les mois" : e.intervalleMois === 12 ? "tous les ans" : `tous les ${e.intervalleMois} mois`) : ""].filter(Boolean).join(" ou ");
 
-// ==========================================
-// RENDU
-// ==========================================
+// Rendu
 function rendre() {
     if (!zone) return;
     const entete = `<header><h1 class="titre-logo"><img src="commun/logos/garage-192.png" alt="" width="48" height="48"> Garage</h1></header>`;
@@ -274,9 +252,7 @@ function pageHistorique() {
         </ol>`;
 }
 
-// ==========================================
-// FENÊTRES
-// ==========================================
+// Fenêtres
 function ficheKm() {
     const f = ouvrirFeuille({ titre: "Kilométrage du compteur" });
     f.corps.innerHTML = `<form class="ga-form" autocomplete="off">
@@ -290,7 +266,7 @@ function ficheKm() {
         f.fermer();
         await enregistrerFiche({ km: n, kmLe: aujourdhuiISO() });
         toast(`Compteur : ${km(n)}`);
-        // un entretien arrive à échéance (et n'a pas encore de rappel) : on propose de le mettre dans l'agenda
+        // un entretien arrive à échéance (et n'a pas encore de rappel)
         const aFaire = S.entretiens.filter(e => ["retard", "bientot"].includes(etat(e).niveau) && !rappelAVenir(e));
         if (aFaire.length) setTimeout(() => rappeler(aFaire, `Compteur : <b>${km(n)}</b>. ${aFaire.length > 1 ? "Ces entretiens sont à faire" : "Cet entretien est à faire"} : veux-tu un rappel sur ton téléphone ?`), 350);
     });
@@ -323,7 +299,7 @@ function ficheEntretien(e) {
             dernierKm: entier(form.dernierKm.value), derniereDate: form.derniereDate.value || null,
             valeur: form.valeur.value.trim() || null, note: form.note.value.trim() || null, modifiePar: compte.uid
         };
-        // valeurs réglées à la main : ce n'est plus « indicatif »
+        // valeurs réglées à la main : ce n'est plus "indicatif"
         if (nouveau || d.intervalleKm !== (e.intervalleKm ?? null) || d.intervalleMois !== (e.intervalleMois ?? null) || d.valeur !== (e.valeur ?? null)) d.source = "manuel";
         f.fermer();
         try {
@@ -334,7 +310,6 @@ function ficheEntretien(e) {
     });
 }
 
-// « Fait » : on note l'intervention dans l'historique et l'alerte repart à zéro
 function ficheFait(e) {
     const f = ouvrirFeuille({ titre: `✓ ${e.nom}` });
     f.corps.innerHTML = `<form class="ga-form" autocomplete="off">
@@ -388,8 +363,6 @@ function ficheIntervention(h) {
     const form = f.corps.querySelector("form"), zoneLies = form.querySelector(".ga-lies");
     if (nouveau) setTimeout(() => form.titre.focus(), 50);
 
-    // Entretiens concernés : reconnus dans le titre et les détails (nouvelle intervention),
-    // ou cochés à la main. Un choix fait à la main n'est plus changé par la détection.
     const choixManuels = new Map();
     const creation = { coche: false, nom: null, km: "", mois: "" };
     let reconnus = new Set();
@@ -456,7 +429,7 @@ function ficheIntervention(h) {
                 });
                 idCree = r.id;
             }
-            // chaque entretien coché repart de cette intervention (si elle est plus récente)
+            // chaque entretien coché repart de cette intervention
             let remis = 0;
             for (const e of lies) {
                 const m = {};
@@ -473,7 +446,7 @@ function ficheIntervention(h) {
     });
 }
 
-// ---------- Rappels dans l'agenda du téléphone ----------
+// Rappels dans l'agenda du téléphone
 const rappelAVenir = (e) => e.rappelLe && new Date(e.rappelLe) > new Date();
 const texteRappel = (s) => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
 function rappeler(liste, intro = "") {
@@ -494,9 +467,7 @@ function rappeler(liste, intro = "") {
     });
 }
 
-// ==========================================
-// ÉCRITURES
-// ==========================================
+// Écritures
 let minuteurFiche = null;
 async function enregistrerFiche(modifs = {}, { attendre = false } = {}) {
     Object.assign(S.fiche, modifs);
@@ -526,7 +497,7 @@ async function ajouterModeles() {
     catch (e) { console.error(e); toast("Ajout impossible. Réessaie."); }
 }
 
-// ---------- Plans par modèle ----------
+// Plans par modèle
 function fichePlans() {
     const plans = plansPour(S.fiche.type);
     const f = ouvrirFeuille({ titre: "Plan d'un modèle précis" });
@@ -568,7 +539,6 @@ async function appliquerPlan(plan) {
         if (exist) { lot.update(doc(ref.entretiens(), exist.id), d); maj++; }
         else { lot.set(doc(ref.entretiens()), { nom: e.nom, ...d, dernierKm: null, derniereDate: null, note: null, ordre: t + i, creeLe: t }); ajoutes++; }
     });
-    // on retire les entretiens indicatifs (générique ou autre plan) jamais faits et absents de ce plan
     S.entretiens.forEach(x => {
         const indicatif = x.source === "manuel" ? false : x.source ? !x.source.startsWith(plan.titre) : NOMS_GENERIQUES.has(x.nom);
         if (indicatif && !noms.has(x.nom) && x.dernierKm == null && !x.derniereDate) { lot.delete(doc(ref.entretiens(), x.id)); retires++; }
@@ -586,9 +556,7 @@ async function appliquerPlan(plan) {
     } catch (e) { console.error(e); toast("Impossible d'appliquer le plan. Réessaie."); }
 }
 
-// ---------- Photo du véhicule (facultative) ----------
-// Comme pour les recettes : stockée dans Firestore en data URL (pas de Cloud Storage,
-// payant), réduite pour rester bien sous la limite de 1 Mo par document.
+// Photo du véhicule (facultative)
 function lireImage(fichier) {
     return new Promise((ok, ko) => {
         const img = new Image(), url = URL.createObjectURL(fichier);
@@ -660,9 +628,7 @@ async function viderVehicule(vid) {
     await deleteDoc(ref.fiche(vid));
 }
 
-// ==========================================
-// ACTIONS
-// ==========================================
+// Actions
 function brancher() {
     zone.addEventListener("click", async (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
@@ -728,9 +694,7 @@ function brancher() {
     }, 0));
 }
 
-// ==========================================
-// DONNÉES
-// ==========================================
+// Données
 const saisieEnCours = () => zone.contains(document.activeElement) && document.activeElement.matches("input, select, textarea");
 
 function ouvrir(vehicule) {
@@ -770,7 +734,7 @@ function ouvrir(vehicule) {
     }, ko), valable));
 }
 
-// ---------- Cycle de vie (coquille) ----------
+// Cycle de vie (coquille)
 export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur; outils = outilsCoquille;
     zone = racine.querySelector("#ga-app");

@@ -1,14 +1,4 @@
-// ==========================================
 // COQUILLE DU SITE (une seule page pour toutes les applis)
-//
-// - connexion : un seul compte pour tout le site (commun/compte.js)
-// - barre du haut : bouton du compte + bouton clair / sombre
-// - barre des applis : capsule flottante en bas, l'anneau glisse vers l'appli ouverte
-// - lit l'adresse (#/stock, #/recettes/recette/abc…) et affiche la bonne appli,
-//   avec un glissement vers la gauche ou la droite selon le sens
-// - charge chaque appli une seule fois (vue.html + style.css + app.js),
-//   puis la garde ouverte en arrière-plan : y revenir est instantané
-// ==========================================
 import { APPS, MENU } from "./apps.js";
 import {
     compte, pret, probablementConnecte, surChangement, seConnecter, creerCompte, motDePasseOublie,
@@ -21,10 +11,10 @@ import * as nouveautes from "./nouveautes.js";
 const TOUTES = [MENU, ...APPS];
 const racineSite = new URL("../", import.meta.url);
 const zoneVues = document.getElementById("vues");
-const etats = new Map();   // id -> { def, conteneur, module, pret, titre, defilement }
-let courant = null;        // id de l'appli affichée
+const etats = new Map();
+let courant = null; // id de l'appli affichée
 
-// ---------- Barre du haut : compte + clair / sombre ----------
+// Barre du haut : compte + clair / sombre
 let boutonCompte;
 function dessinerBarreHaut() {
     const barre = document.createElement("div");
@@ -92,7 +82,7 @@ function ouvrirMonCompte() {
     dessiner();
 }
 
-// ---------- Barre des applis (capsule flottante) ----------
+// Barre des applis (capsule flottante)
 const ICONE_MENU = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
     <rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/>
     <rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>`;
@@ -121,7 +111,7 @@ function dessinerDock() {
                 img.src = new URL(a.logo, racineSite).href; img.alt = ""; img.width = 44; img.height = 44;
                 lien.appendChild(img);
             } else {
-                lien.classList.add("sans-logo");   // emoji sur un rond, en attendant un logo
+                lien.classList.add("sans-logo"); // emoji sur un rond, en attendant un logo
                 const ico = document.createElement("span");
                 ico.className = "dock-emoji"; ico.textContent = a.icon;
                 lien.appendChild(ico);
@@ -140,7 +130,7 @@ function dessinerDock() {
     }
     document.body.appendChild(dock);
 
-    // petit rond : seulement quand il y a du nouveau, pas encore consulté (commun/nouveautes.js)
+    // petit rond : seulement quand il y a du nouveau, pas encore consulté
     nouveautes.surNouveautes(etat => {
         dock.querySelectorAll(".dock-appli[data-appli]").forEach(lien => {
             const a = TOUTES.find(x => x.id === lien.dataset.appli);
@@ -150,8 +140,6 @@ function dessinerDock() {
         });
     });
 
-    // Comme dans une appli : la barre ramène là où on en était dans chaque appli
-    // (une recette ouverte, une séance en cours…) ; un 2e appui revient à son accueil.
     dock.addEventListener("click", (e) => {
         const lien = e.target.closest(".dock-appli"); if (!lien) return;
         const id = lien.dataset.appli;
@@ -203,7 +191,7 @@ function majDock(id) {
     placerAnneau(true);
 }
 
-// ---------- Écran de connexion ----------
+// Écran de connexion
 function afficherConnexion() {
     document.body.classList.remove("connecte");
     document.body.classList.add("non-connecte");
@@ -253,7 +241,7 @@ function afficherConnexion() {
         try {
             if (inscription) await creerCompte(form.email.value.trim(), form.mdp.value);
             else await seConnecter(form.email.value.trim(), form.mdp.value);
-            location.reload();   // on démarre le site connecté, proprement
+            location.reload(); // on démarre le site connecté, proprement
         } catch (err) {
             montrerErreur(messageErreur(err));
             bouton.disabled = false;
@@ -262,7 +250,7 @@ function afficherConnexion() {
     document.title = "Maison";
 }
 
-// ---------- Chargement d'une appli (une seule fois) ----------
+// Chargement d'une appli (une seule fois)
 function chargerCss(href) {
     return new Promise(resolve => {
         const lien = document.createElement("link");
@@ -281,11 +269,11 @@ function charger(def) {
 
     const etat = { def, conteneur, module: null, titre: def.titre || `${def.name} · Maison`, defilement: 0 };
     const outils = {
-        compte,                                   // { uid, email, nom, verifie }
-        visible: () => courant === def.id,        // l'appli est-elle à l'écran ?
-        // titre de l'onglet du navigateur (appliqué quand l'appli est affichée)
+        compte, // { uid, email, nom, verifie }
+        visible: () => courant === def.id, // l'appli est-elle à l'écran ?
+        // titre de l'onglet du navigateur
         titre: (t) => { etat.titre = t; if (courant === def.id) document.title = t; },
-        // va à une page interne de l'appli (ex. "recette/abc"), remplacer = sans historique
+        // va à une page interne de l'appli
         aller: (chemin, { remplacer = false } = {}) => {
             const adresse = `#/${def.id}${chemin ? "/" + chemin : ""}`;
             if (remplacer) { history.replaceState(null, "", adresse); router(); }
@@ -299,7 +287,7 @@ function charger(def) {
 
     const dossier = new URL(`${def.dossier}/`, racineSite);
     etat.pret = (async () => {
-        const sansCompte = def.id === "menu";   // le menu s'affiche sans attendre Firebase
+        const sansCompte = def.id === "menu"; // le menu s'affiche sans attendre Firebase
         const [, html, module, utilisateur] = await Promise.all([
             chargerCss(new URL("style.css", dossier).href),
             fetch(new URL("vue.html", dossier)).then(r => r.text()),
@@ -320,7 +308,7 @@ function charger(def) {
     return etat.pret;
 }
 
-// ---------- Adresse -> appli ----------
+// Adresse -> appli
 function lireAdresse() {
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
     const [id, ...reste] = h.split("/");
@@ -330,17 +318,17 @@ function lireAdresse() {
 
 const animationsReduites = window.matchMedia("(prefers-reduced-motion: reduce)");
 const attendre = (ms) => new Promise(r => setTimeout(r, ms));
-let finirGlissement = null;   // termine tout de suite un glissement en cours
+let finirGlissement = null;
 
 async function router() {
     if (!document.body.classList.contains("connecte")) return;
     const { def, chemin } = lireAdresse();
     const etat = await charger(def);
-    if (lireAdresse().def.id !== def.id) return;   // l'adresse a changé entre-temps
-    etat.dernierChemin = chemin;   // pour y revenir depuis la barre des applis
+    if (lireAdresse().def.id !== def.id) return; // l'adresse a changé entre-temps
+    etat.dernierChemin = chemin;
 
     if (courant === def.id) {
-        etat.module?.afficher?.(chemin);   // page interne de la même appli
+        etat.module?.afficher?.(chemin); // page interne de la même appli
         return;
     }
 
@@ -367,7 +355,6 @@ async function router() {
     if (!ancien) return;
     if (animationsReduites.matches) { ancien.conteneur.hidden = true; return; }
 
-    // Glissement : l'ancienne vue part d'un côté pendant que la nouvelle arrive de l'autre
     const vieux = ancien.conteneur, neuf = etat.conteneur;
     zoneVues.dataset.sens = sens;
     vieux.style.top = `${arriveeY - departY}px`;
@@ -383,7 +370,7 @@ async function router() {
     setTimeout(() => finirGlissement?.(), 340);
 }
 
-// ---------- Démarrage ----------
+// Démarrage
 dessinerBarreHaut();
 dessinerDock();
 window.addEventListener("hashchange", router);
@@ -392,15 +379,14 @@ function demarrerSite() {
     document.body.classList.add("connecte");
     document.body.classList.remove("non-connecte");
     router().then(() => {
-        // une fois la première appli affichée, on prépare les autres en arrière-plan
+        // une fois la première appli affichée
         const preparer = () => TOUTES.reduce((p, def) => p.then(() => charger(def)), Promise.resolve());
         if ("requestIdleCallback" in window) requestIdleCallback(preparer, { timeout: 2000 });
         else setTimeout(preparer, 800);
     });
 }
 
-// Déjà connecté sur cet appareil : on affiche le site tout de suite,
-// sans attendre la confirmation de Firebase (les applis, elles, l'attendent).
+// Déjà connecté sur cet appareil : on affiche le site tout de suite
 if (probablementConnecte()) demarrerSite();
 surChangement(u => { if (u) nouveautes.demarrer(); else nouveautes.arreter(); });
 if (compte.uid) nouveautes.demarrer();

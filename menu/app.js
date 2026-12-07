@@ -1,6 +1,4 @@
-// ==========================================
-// MENU : une tuile par appli (la liste vient de commun/apps.js)
-// ==========================================
+// MENU : une tuile par appli
 import { APPS } from "../commun/apps.js";
 import { surNouveautes } from "../commun/nouveautes.js";
 
@@ -36,7 +34,6 @@ export function demarrer(conteneur) {
         grille.appendChild(tuile);
     });
     majDate();
-    // petit rond sur les applis où quelqu'un a ajouté ou changé quelque chose
     surNouveautes(etat => grille.querySelectorAll(".app-tile").forEach(t => t.classList.toggle("nouveau", !!etat[t.dataset.appli])));
 }
 

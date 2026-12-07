@@ -1,8 +1,4 @@
-// ==========================================
-// DASHBOARD : horloge, météo, roue du destin, listes de courses et de choses à faire
-// Appli chargée dans la page principale (voir commun/coquille.js) :
-// demarrer() est appelée une seule fois, avec la vue de l'appli.
-// ==========================================
+// DASHBOARD : horloge, météo, roue du destin
 import { affiche } from "../commun/nouveautes.js";
 import {
     collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, getDocs, query, orderBy, writeBatch
@@ -30,7 +26,7 @@ const SORTES = {
 const lireMemoire = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const ecrireMemoire = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 
-// Supprime tous les articles d'une liste (avant de supprimer la liste elle-même)
+// Supprime tous les articles d'une liste
 async function viderListe(idListe) {
     const snap = await getDocs(collection(db, "listes", idListe, "articles"));
     for (let i = 0; i < snap.docs.length; i += 400) {
@@ -40,7 +36,7 @@ async function viderListe(idListe) {
     }
 }
 
-// Un bloc de liste (courses ou à faire) : choix de la liste, partage, articles
+// Un bloc de liste (courses ou à faire)
 function widgetListe(el) {
     const type = el.dataset.type, sorte = SORTES[type];
     const choix = el.querySelector(".liste-choix");
@@ -50,7 +46,7 @@ function widgetListe(el) {
     const champ = form.querySelector("input");
     const boutonSuppr = el.querySelector('[data-action="supprimer"]');
     let listes = [], id = null, arreterArticles = null, articles = [], charge = false;
-    let voulue = null;   // liste tout juste créée, à ouvrir dès qu'elle arrive
+    let voulue = null;
 
     const liste = () => listes.find(l => l.id === id);
     const articlesCol = () => collection(db, "listes", id, "articles");
@@ -76,14 +72,14 @@ function widgetListe(el) {
         boutonSuppr.textContent = mienne ? "🗑️" : "🚪";
         boutonSuppr.title = mienne ? "Supprimer cette liste" : "Quitter cette liste (elle est partagée avec toi)";
         boutonSuppr.setAttribute("aria-label", boutonSuppr.title);
-        el.querySelector('[data-action="renommer"]').hidden = !mienne;   // seul le propriétaire renomme
+        el.querySelector('[data-action="renommer"]').hidden = !mienne; // seul le propriétaire renomme
         form.hidden = !listes.length;
     }
 
     function ouvrir(nouvelId) {
         arreterArticles?.(); arreterArticles = null;
         id = nouvelId; articles = [];
-        affiche("listes", id, type);   // pour le petit rond « nouveau » du dock
+        affiche("listes", id, type); // pour le petit rond "nouveau" du dock
         if (id) ecrireMemoire(sorte.cle, id);
         dessinerChoix();
         dessiner();
@@ -97,8 +93,7 @@ function widgetListe(el) {
             articles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             dessiner();
         }, err => {
-            // juste après une création ou un partage, le serveur peut ne pas encore connaître
-            // la liste : on réessaie quelques fois avant d'abandonner
+            // juste après une création ou un partage
             if (err.code === "permission-denied" && essai < 4 && pour === id) {
                 setTimeout(() => { if (pour === id) ecouterArticles(pour, essai + 1); }, 800 * (essai + 1));
             } else console.error("articles", err);
@@ -141,16 +136,15 @@ function widgetListe(el) {
     }
     async function creer(nom) {
         try {
-            // (la promesse se termine quand la liste est bien enregistrée sur le serveur)
             const nouvel = await creerPartage("listes", { name: nom, type });
             ecrireMemoire(sorte.cle, nouvel);
             if (listes.some(l => l.id === nouvel)) ouvrir(nouvel);
-            else voulue = nouvel;   // elle s'ouvrira dès qu'elle arrive par l'écoute
+            else voulue = nouvel;
             toast(`Liste « ${nom} » créée.`);
         } catch (e) { console.error(e); toast("Création impossible. Réessaie."); }
     }
 
-    // ---- actions
+    // actions
     choix.addEventListener("change", () => {
         if (choix.value === "__nouvelle") { choix.value = id || ""; nouvelleListe(); return; }
         ouvrir(choix.value);
@@ -200,19 +194,13 @@ export async function demarrer(racine) {
     // éléments cherchés uniquement dans la vue du dashboard
     const $id = (id) => racine.querySelector("#" + id);
 
-    // ==========================================
     // 1. LISTES PARTAGÉES (courses et choses à faire)
-    // ==========================================
-    // Chaque liste est un document « listes/{id} » partagé (voir commun/partage.js),
-    // avec un champ type ("courses" ou "taches") et ses articles dans « listes/{id}/articles ».
     const widgets = [...racine.querySelectorAll(".liste-widget")].map(el => widgetListe(el));
     ecouterMesPartages("listes", (listes) => {
         widgets.forEach(w => w.majListes(listes.filter(l => l.type === w.type)));
     }, () => widgets.forEach(w => w.erreur()));
 
-    // ==========================================
-    // 2. GESTION HEURE & DATE
-    // ==========================================
+    // 2. gestion heure & date
     function updateClock() {
         const now = new Date();
         $id('clock').textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -222,9 +210,7 @@ export async function demarrer(racine) {
     setInterval(updateClock, 1000); 
     updateClock(); 
 
-    // ==========================================
     // 4. GESTION MÉTÉO (OpenWeatherMap)
-    // ==========================================
     const OWM_API_KEY = '47c727b5e192b4fc5c837bc25007c07e';
     let currentCityQuery = 'Pau'; 
 
@@ -233,16 +219,15 @@ export async function demarrer(racine) {
         const urlForecast = `https://api.openweathermap.org/data/2.5/forecast?q=${cityQuery}&appid=${OWM_API_KEY}&units=metric&lang=fr`;
 
         try {
-            // 1. Récupérer la météo actuelle (pour l'heure, la temp actuelle et l'icône)
+            // 1. Récupérer la météo actuelle
             const resCurrent = await fetch(urlCurrent);
             if(!resCurrent.ok) throw new Error("Ville introuvable");
             const dataCurrent = await resCurrent.json();
         
-            // 2. Récupérer les prévisions pour calculer le VRAI Min/Max de la journée
             const resForecast = await fetch(urlForecast);
             const dataForecast = await resForecast.json();
         
-            // Créer la date d'aujourd'hui au format "YYYY-MM-DD" (formaté comme l'API)
+            // Créer la date d'aujourd'hui au format "YYYY-MM-DD"
             const today = new Date();
             const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         
@@ -253,7 +238,7 @@ export async function demarrer(racine) {
             let realMin = dataCurrent.main.temp_min;
             let realMax = dataCurrent.main.temp_max;
         
-            // Si on trouve des données pour aujourd'hui, on calcule le vrai min et max
+            // Si on trouve des données pour aujourd'hui
             if (todayEntries.length > 0) {
                 realMin = Math.min(...todayEntries.map(item => item.main.temp_min));
                 realMax = Math.max(...todayEntries.map(item => item.main.temp_max));
@@ -275,9 +260,7 @@ export async function demarrer(racine) {
 
     fetchCurrentWeather(currentCityQuery);
     setInterval(() => fetchCurrentWeather(currentCityQuery), 3600000);
-    // ==========================================
     // 5. GESTION DE LA MODALE MÉTÉO (Recherche libre & Détails)
-    // ==========================================
     const weatherWidget = $id('weather-widget');
     const weatherModal = $id('weather-modal');
     const closeModalBtn = $id('close-modal');
@@ -303,7 +286,7 @@ export async function demarrer(racine) {
     });
 
     closeModalBtn.addEventListener('click', () => { weatherModal.style.display = 'none'; });
-    // ferme seulement si le clic a commencé sur le fond (sélection de texte = pas de fermeture)
+    // ferme seulement si le clic a commencé sur le fond
     let appuiSurFond = false;
     window.addEventListener('pointerdown', (e) => { appuiSurFond = e.target === weatherModal; });
     window.addEventListener('click', (e) => {
@@ -340,22 +323,20 @@ export async function demarrer(racine) {
             // Sauvegarde des 40 prévisions renvoyées par l'API
             fullForecastData = data.list; 
         
-            // --- NOUVELLE LOGIQUE : Chercher la température MAX par jour ---
+            // NOUVELLE LOGIQUE : Chercher la température MAX par jour
             const dailyMax = {};
         
             fullForecastData.forEach(item => {
                 // On isole la date (ex: "2026-06-22") sans l'heure
                 const dateString = item.dt_txt.split(' ')[0]; 
             
-                // Si on n'a pas encore enregistré ce jour, OU si la température de cet item est plus haute que l'ancienne
+                // Si on n'a pas encore enregistré ce jour
                 if (!dailyMax[dateString] || item.main.temp > dailyMax[dateString].main.temp) {
                     dailyMax[dateString] = item;
                 }
             });
         
-            // On convertit notre dictionnaire en tableau et on prend les 5 premiers jours
             const dailyForecasts = Object.values(dailyMax).slice(0, 5);
-            // ---------------------------------------------------------------
         
             forecastLoader.style.display = 'none';
         
@@ -390,7 +371,6 @@ export async function demarrer(racine) {
         }
     }
 
-    // Fonction pour afficher les prévisions toutes les 3 heures d'une journée précise
     function showHourlyForecast(targetDateString, dateDisplay) {
         hourlyContainer.style.display = 'block';
         hourlyTitle.textContent = `Détails pour le ${dateDisplay}`;
@@ -414,13 +394,11 @@ export async function demarrer(racine) {
             hourlyForecastList.appendChild(hourlyCard);
         });
     }
-    // ==========================================
-    // 6. GESTION DE LA ROUE DU DESTIN
-    // ==========================================
+    // 6. gestion de la roue du destin
     const spinBtn = $id('spin-btn');
     const wheelResult = $id('wheel-result');
 
-    // 📝 La liste des idées d'activités 
+    // La liste des idées d'activités
     const wheelOptions = [
         "Soirée canapé & Animés 🍿",
         "resto 🍽️",
@@ -444,7 +422,7 @@ export async function demarrer(racine) {
         wheelResult.classList.add('spinning');
     
         let spins = 0;
-        const maxSpins = 20; // Nombre de fois que le texte va changer avant de s'arrêter
+        const maxSpins = 20;
     
         // Intervalle pour créer l'effet "machine à sous"
         const spinInterval = setInterval(() => {
@@ -466,7 +444,7 @@ export async function demarrer(racine) {
                 spinBtn.textContent = "Relancer !";
                 isSpinning = false;
             }
-        }, 100); // Vitesse de défilement (100 millisecondes)
+        }, 100);
     });
 
     fermerMeteo = () => { weatherModal.style.display = 'none'; };

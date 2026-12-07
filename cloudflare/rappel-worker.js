@@ -1,17 +1,8 @@
-// ==========================================
 // SERVICE DE RAPPELS (Cloudflare Workers, offre gratuite)
-// À coller tel quel dans un Worker Cloudflare (voir README.md).
-//
-// Le site ouvre une adresse du type :
-//   https://rappel-maison.<ton-compte>.workers.dev/?titre=Vidange&description=5W30&debut=2026-11-27T17:00:00Z&duree=30
-// et ce petit service renvoie un évènement d'agenda (.ics) avec une alerte à l'heure de l'évènement.
-// L'iPhone affiche alors « Ajouter au calendrier », puis une notification à l'heure dite.
-// Rien n'est enregistré : tout est dans l'adresse.
-// ==========================================
 const deux = (n) => String(n).padStart(2, "0");
 const utc = (d) => `${d.getUTCFullYear()}${deux(d.getUTCMonth() + 1)}${deux(d.getUTCDate())}T${deux(d.getUTCHours())}${deux(d.getUTCMinutes())}${deux(d.getUTCSeconds())}Z`;
 const echapper = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-// lignes de 75 octets au plus (règle du format), sans couper un caractère
+// lignes de 75 octets au plus (règle du format)
 function plier(l) {
     const enc = new TextEncoder(), out = [];
     let ligne = "", taille = 0;

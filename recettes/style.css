@@ -1,11 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@500;700&display=swap");
 
-/* ==========================================
-   CARNET DE RECETTES
-   Toutes les règles commencent par .vue-recettes : elles ne s'appliquent
-   qu'à cette appli et ne débordent pas sur les autres.
-   Pour ajouter une règle, garde ce préfixe (.vue-recettes .ma-classe { … }).
-   ========================================== */
+/* Carnet de recettes */
 
 .vue-recettes{
   /* papier et texte */
@@ -13,10 +8,10 @@
   --blanc: #FFFFFF;
   --ligne: #E6DEF4;
   --ligne-legere: #F2EDF9;
-  --encre: #4A3E8E;          /* titres (violet doux mais lisible) */
+  --encre: #4A3E8E; /* titres (violet doux mais lisible) */
   --texte: #373248;
   --doux: #716B86;
-  --marge: #EC97B3;          /* trait de marge rose */
+  --marge: #EC97B3; /* trait de marge rose */
 
   /* les pastels */
   --lavande: #E6DCF9;
@@ -65,7 +60,7 @@
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* ---------- Papier à carreaux (sur n'importe quelle couleur de fond) ---------- */
+/* Papier à carreaux (sur n'importe quelle couleur de fond) */
 .vue-recettes .seyes{
   background-image:
     linear-gradient(to bottom, rgba(74, 62, 142, .10) 1px, transparent 1px),
@@ -90,7 +85,7 @@
 .vue-recettes .c-rose{ --pastel: var(--rose); }
 .vue-recettes .c-ciel{ --pastel: var(--ciel); }
 
-/* ---------- Boutons ---------- */
+/* Boutons */
 .vue-recettes .btn{
   display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
   min-height: 46px;
@@ -123,7 +118,7 @@
   color: var(--doux); text-decoration: underline; text-underline-offset: 3px;
 }
 
-/* ---------- Barre du haut ---------- */
+/* Barre du haut */
 .vue-recettes .barre{
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -151,7 +146,7 @@
   .vue-recettes .barre-actions .btn-clair{ padding-inline: .75rem; }
 }
 
-/* ---------- Accueil ---------- */
+/* Accueil */
 .vue-recettes .entete{
   --gauche: 56px;
   background-color: var(--lavande);
@@ -212,7 +207,7 @@
 
 .vue-recettes .fiche{
   display: block; position: relative; text-decoration: none; color: inherit; padding-top: 8px;
-  -webkit-touch-callout: none;   /* pas d'aperçu de lien sur iPhone à l'appui long */
+  -webkit-touch-callout: none;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -241,7 +236,7 @@
 .vue-recettes .fiche-photo{ object-fit: cover; }
 .vue-recettes .fiche-photo, .vue-recettes .fiche-vide{ transition: transform .15s ease, box-shadow .15s ease; }
 
-/* ---- mode sélection ---- */
+/* mode sélection */
 .vue-recettes .fiche-coche{
   position: absolute; top: 10px; right: 10px;
   width: 30px; height: 30px; border-radius: 50%;
@@ -288,7 +283,7 @@
 
 .vue-recettes .pied{ margin-top: 3rem; text-align: center; }
 
-/* ---------- Page recette ---------- */
+/* Page recette */
 .vue-recettes .photos-wrap{ position: relative; max-width: var(--largeur); margin: 0 auto; }
 .vue-recettes .photos{
   display: flex; overflow-x: auto;
@@ -418,7 +413,7 @@
 
 .vue-recettes .muet{ color: var(--doux); }
 
-/* ---------- Formulaire ---------- */
+/* Formulaire */
 .vue-recettes .form{
   max-width: 720px; margin: 0 auto;
   padding: 1.5rem var(--marge-x) calc(7rem + env(safe-area-inset-bottom));
@@ -438,7 +433,7 @@
 .vue-recettes .champ textarea{
   width: 100%;
   padding: .75rem .9rem;
-  font-size: 1.0625rem;   /* ≥ 16px : évite le zoom auto sur iPhone */
+  font-size: 1.0625rem; /* ≥ 16px : évite le zoom auto sur iPhone */
   background: var(--blanc);
   border: 1.5px solid var(--ligne);
   border-radius: 14px;
@@ -507,7 +502,7 @@
   background: var(--rose); border-radius: 14px; color: #5E1F37;
 }
 
-/* ---------- Écrans simples (connexion, erreur) ---------- */
+/* Écrans simples (connexion, erreur) */
 .vue-recettes .ecran{
   min-height: 100vh; min-height: 100dvh;
   display: grid; place-items: center;
@@ -533,7 +528,7 @@
 
 .vue-recettes .chargement{ padding: 4rem 1rem; text-align: center; font-family: var(--manuscrit); font-size: 1.75rem; color: var(--doux); }
 
-/* ---------- Toast ---------- */
+/* Toast */
 .vue-recettes .toast{
   position: fixed; left: 50%; z-index: 50;
   bottom: calc(1.25rem + env(safe-area-inset-bottom));
@@ -549,12 +544,11 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
   .vue-recettes *, .vue-recettes *::before, .vue-recettes *::after{ transition: none !important; scroll-behavior: auto !important; }
 }
 
-
-/* ---------- Intercalaires (onglets du classeur) ---------- */
+/* Intercalaires (onglets du classeur) */
 .vue-recettes .intercalaires{
   display: flex; align-items: flex-end; gap: 4px;
   margin: 1rem calc(-1 * var(--marge-x)) 0; padding: 10px var(--marge-x) 0;
-  /* défilement horizontal seulement : rien ne dépasse en hauteur, donc pas de glissement vertical */
+  /* défilement horizontal seulement */
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--marge-x), #000 calc(100% - var(--marge-x)), transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, #000 var(--marge-x), #000 calc(100% - var(--marge-x)), transparent 100%);
@@ -608,7 +602,7 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 [data-theme="sombre"] .vue-recettes .etiquette{ background: rgba(42, 37, 54, .7); }
 [data-theme="sombre"] .vue-recettes .onglet small{ background: rgba(0, 0, 0, .25); }
 
-/* choix des intercalaires (formulaire et « Ranger ») */
+/* choix des intercalaires (formulaire et "Ranger") */
 .vue-recettes .puces-intercalaires, .feuille .puces-intercalaires{ display: flex; flex-wrap: wrap; gap: .45rem; }
 .vue-recettes .puce-intercalaire, .feuille .puce-intercalaire{
   min-height: 40px; padding: .35rem .9rem; border-radius: 999px; cursor: pointer;
@@ -628,8 +622,7 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 .feuille .nouvel-intercalaire input:focus-visible{ outline: none; border-color: var(--accent); }
 .feuille .ranger-feuille{ display: flex; flex-direction: column; gap: .9rem; }
 
-
-/* sous-titre dans la liste d'ingrédients (« — Pour la sauce — ») */
+/* sous-titre dans la liste d'ingrédients ("- Pour la sauce -") */
 .vue-recettes .liste-ingredients .ing-groupe{
   list-style: none; margin: 1rem 0 .25rem; font-family: var(--manuscrit); font-weight: 700;
   font-size: 1.45rem; line-height: 1.1; color: var(--encre);
@@ -637,14 +630,14 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 }
 .vue-recettes .liste-ingredients .ing-groupe:first-child{ margin-top: 0; }
 
-/* ---------- Nombre de personnes ---------- */
+/* Nombre de personnes */
 .vue-recettes .portions-recette{ display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .5rem 0 0; font-weight: 600; color: var(--encre); }
 .vue-recettes .portions-recette:empty{ display: none; }
 .vue-recettes .pas-portions{ display: flex; align-items: center; gap: .5rem; }
 .vue-recettes .pas-portions input{ width: 5.5rem; text-align: center; font-weight: 800; }
 .vue-recettes .pas-portions .btn{ min-width: 46px; padding-inline: 0; font-size: 1.3rem; }
 
-/* ---------- Remplir automatiquement ---------- */
+/* Remplir automatiquement */
 .vue-recettes .import-auto{
   margin: 0 0 1.5rem; padding: 1rem 1.1rem;
   background: var(--lavande); border-radius: 18px;
@@ -675,7 +668,7 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 .feuille .import-feuille textarea:focus-visible{ outline: none; border-color: var(--accent); }
 .feuille .import-feuille .erreur{ margin: 0; color: #b3261e; font-weight: 700; }
 
-/* ---------- Copier dans un autre carnet ---------- */
+/* Copier dans un autre carnet */
 .feuille .copier-feuille{ display: flex; flex-direction: column; gap: .8rem; }
 .feuille .copier-carnets{ display: flex; flex-direction: column; gap: .45rem; }
 .feuille .copier-carnet{
@@ -687,10 +680,7 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 .feuille .copier-carnet:hover{ border-color: var(--accent); }
 .feuille .copier-carnet:disabled{ opacity: .55; cursor: default; }
 
-/* =========================================================
-   MODE SOMBRE (activé par commun/theme.js)
-   Même carnet, papier nuit et pastels assourdis
-   ========================================================= */
+/* MODE SOMBRE (activé par commun/theme.js) */
 :root[data-theme="sombre"] .vue-recettes{
   --papier: #1d1a26;
   --blanc: #2a2536;
@@ -735,27 +725,21 @@ body:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(5.5rem + e
 [data-theme="sombre"] .vue-recettes .erreur{ color: #ffd3e1; }
 [data-theme="sombre"] .vue-recettes input, [data-theme="sombre"] .vue-recettes textarea{ color: var(--texte); }
 
-/* Pas de zoom au double-tap ni de délai sur les boutons (téléphone) */
+/* Pas de zoom au double-tap ni de délai sur les boutons */
 .vue-recettes a, .vue-recettes button, .vue-recettes input, .vue-recettes label, .vue-recettes textarea, .vue-recettes select{ touch-action: manipulation; }
 
-/* =========================================================
-   Barre des applis du site (le dock, en bas, une fois connecté) :
-   les barres du bas du carnet se posent juste au-dessus
-   ========================================================= */
+/* Barre des applis du site (le dock, en bas, une fois connecté) */
 body.connecte .vue-recettes .barre-enregistrer,
 body.connecte .vue-recettes .barre-bas{ bottom: var(--hauteur-onglets); padding-bottom: .75rem; }
 body.connecte .vue-recettes .toast{ bottom: calc(var(--hauteur-onglets) + 1rem); }
 body.connecte:has(.barre-enregistrer) .vue-recettes .toast,
 body.connecte:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(var(--hauteur-onglets) + 5rem); }
 
-/* « Ouverture du carnet… » n'apparaît que si le chargement dure */
+/* "Ouverture du carnet..." n'apparaît que si le chargement dure */
 @keyframes apparait-si-lent { from { opacity: 0; } to { opacity: 1; } }
 .vue-recettes .chargement{ animation: apparait-si-lent .25s ease-out .45s both; }
 
-/* =========================================================
-   Même fond que le reste du site : la photo reste visible,
-   les pages du carnet sont posées dessus comme des cartes
-   ========================================================= */
+/* Même fond que le reste du site : la photo reste visible */
 .vue-recettes{ --verre-carnet: rgba(252, 250, 254, .9); }
 :root[data-theme="sombre"] .vue-recettes{ --verre-carnet: rgba(29, 26, 38, .88); }
 .vue-recettes{ background: transparent; padding: 0 12px; }
@@ -769,8 +753,6 @@ body.connecte:has(.barre-bas:not([hidden])) .vue-recettes .toast{ bottom: calc(v
 .vue-recettes .page{ padding-top: .25rem; padding-bottom: 2rem; }
 .vue-recettes .contenu, .vue-recettes .form{ padding-bottom: 2rem; }
 .vue-recettes .form{ margin-bottom: 6rem; }
-/* Le bouton « Enregistrer » suit la page (collé en bas de l'écran tant qu'on n'est pas
-   arrivé en bas du formulaire), au lieu d'être posé par-dessus : rien ne passe plus dessous. */
 .vue-recettes .form .barre-enregistrer,
 body.connecte .vue-recettes .form .barre-enregistrer{
   position: sticky; left: auto; right: auto; bottom: 0;
@@ -805,9 +787,7 @@ body.connecte .vue-recettes .form .barre-enregistrer{ bottom: var(--hauteur-ongl
   .vue-recettes .page, .vue-recettes .contenu, .vue-recettes .form{ border-radius: 20px; }
 }
 
-
-/* Téléphone, clavier ouvert : le bouton « Enregistrer » reprend sa place en bas du formulaire
-   au lieu de rester fixé à l'écran (sur iPhone il se retrouvait au milieu, par-dessus les champs). */
+/* Téléphone, clavier ouvert */
 @media (pointer: coarse) {
   body:has(.vue-recettes .form :is(input:not([type="checkbox"], [type="file"]), textarea):focus) .vue-recettes .barre-enregistrer{
     position: static; margin: 1.5rem 0 0; padding: 0;

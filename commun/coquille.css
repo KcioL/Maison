@@ -1,11 +1,4 @@
-/* ==========================================
-   COQUILLE DU SITE
-   Barre du haut (compte, clair / sombre), barre des applis en capsule,
-   glissement entre applis, écran de connexion, panneaux et messages communs.
-   (La logique est dans coquille.js, compte.js, partage.js et ui.js.)
-   ========================================== */
-
-/* ---------- Couleurs de la barre des applis ---------- */
+/* Coquille du site */
 :root {
     --dock-verre: rgba(255, 255, 255, 0.55);
     --dock-bord: rgba(255, 255, 255, 0.75);
@@ -29,7 +22,7 @@
 body.connecte { padding-bottom: calc(var(--hauteur-onglets) + 1rem); }
 body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 
-/* ---------- Barre du haut ---------- */
+/* Barre du haut */
 .barre-haut {
     display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem;
     max-width: 1200px; margin: 0 auto;
@@ -51,7 +44,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .puce-nom { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-toggle:focus-visible, .puce-compte:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Barre des applis : capsule flottante ---------- */
+/* Barre des applis : capsule flottante */
 .dock {
     position: fixed; z-index: 1000;
     left: 50%; transform: translateX(-50%);
@@ -60,7 +53,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
     max-width: calc(100% - 24px);
     padding: 8px 10px;
     border-radius: 999px;
-    /* s'il y a trop d'applis pour la largeur de l'écran, la barre défile au doigt */
+    /* s'il y a trop d'applis pour la largeur de l'écran */
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
     overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
     background: var(--dock-verre);
@@ -87,15 +80,13 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .dock-appli.active .dock-emoji { transform: scale(1.1); }
 .dock-appli:active img, .dock-appli:active svg { transform: scale(0.9); }
 .dock-appli.active img { transform: scale(1.06); }
-/* (le zoom est mis sur l'image, pas sur le bouton : sinon le petit point
-   passerait sous l'anneau) */
 .dock-appli:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .dock-point {
-    position: absolute; right: 3px; bottom: 3px; z-index: 3;   /* toujours au-dessus de l'anneau */
+    position: absolute; right: 3px; bottom: 3px; z-index: 3; /* toujours au-dessus de l'anneau */
     width: 11px; height: 11px; border-radius: 50%;
     background: var(--c); border: 2px solid var(--dock-verre);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
-    /* n'apparaît que s'il y a du nouveau (voir commun/nouveautes.js) */
+    /* n'apparaît que s'il y a du nouveau */
     transform: scale(0); opacity: 0;
     transition: transform 0.3s cubic-bezier(.3, 1.6, .5, 1), opacity 0.2s;
 }
@@ -110,7 +101,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 
 /* l'anneau qui glisse vers l'appli ouverte */
 .dock-anneau {
-    position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none;   /* entre le logo et le petit point */
+    position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; /* entre le logo et le petit point */
     border-radius: 50%;
     box-shadow: inset 0 0 0 3px var(--dock-anneau), 0 0 14px rgba(255, 255, 255, 0.25);
     opacity: 0;
@@ -129,12 +120,11 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
     .dock-appli img { width: 40px; height: 40px; }
 }
 
-/* ---------- Vues des applis et glissement de l'une à l'autre ---------- */
+/* Vues des applis et glissement de l'une à l'autre */
 #vues { position: relative; overflow-x: clip; }
 .vue[hidden] { display: none !important; }
 .vue { position: relative; }
-/* « left » plutôt qu'une transformation : les éléments fixés à l'écran
-   (bouton +, barres du bas…) restent à leur place pendant le glissement */
+/* "left" plutôt qu'une transformation : les éléments fixés à l'écran */
 .vue.sortie { position: absolute; left: 0; right: 0; pointer-events: none; animation: vue-sortie 0.32s cubic-bezier(.4, 0, .2, 1) both; }
 .vue.entree { animation: vue-entree 0.32s cubic-bezier(.2, .8, .2, 1) both; }
 #vues[data-sens="suivant"] { --depart: 18%; --arrivee: -18%; }
@@ -146,7 +136,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
     .dock-anneau, .dock-appli { transition: none; }
 }
 
-/* ---------- Écran de connexion ---------- */
+/* Écran de connexion */
 .vue-connexion { display: grid; place-items: center; min-height: 70vh; }
 .carte-connexion { width: 100%; max-width: 420px; gap: 1rem; text-align: center; }
 .carte-connexion form { display: flex; flex-direction: column; gap: 1rem; text-align: left; }
@@ -154,7 +144,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .connexion-liens { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
 .erreur { color: #d1495b; font-weight: 500; font-size: 0.9rem; }
 
-/* ---------- Éléments communs (connexion, panneaux, partage) ---------- */
+/* Éléments communs (connexion, panneaux, partage) */
 .muet { color: var(--text-muted); }
 .petit { font-size: 0.88rem; }
 .champ { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
@@ -196,7 +186,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .etiquette { font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; color: var(--text-muted); background: var(--hover-bg); white-space: nowrap; }
 .etiquette.ok { color: #5e9a72; background: rgba(94, 154, 114, 0.15); }
 
-/* ---------- Panneau par-dessus la page ---------- */
+/* Panneau par-dessus la page */
 .feuille-fond {
     position: fixed; inset: 0; z-index: 3000;
     background: rgba(20, 16, 13, 0.45);
@@ -220,7 +210,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 @keyframes fond-disparait { to { opacity: 0; } }
 @keyframes feuille-monte { from { transform: translateY(30px); opacity: 0; } }
 
-/* ---------- Message en bas de l'écran ---------- */
+/* Message en bas de l'écran */
 .toast-site {
     position: fixed; left: 50%; z-index: 4000;
     bottom: calc(var(--hauteur-onglets) + 0.6rem);
@@ -246,7 +236,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
     .feuille, .feuille-fond { animation: none; }
 }
 
-/* ---------- Barre « choix + Partager + Renommer + Supprimer » (commun/selecteur.js) ---------- */
+/* Barre "choix + Partager + Renommer + Supprimer" */
 .barre-partage { display: flex; gap: 0.5rem; align-items: center; max-width: 1000px; margin: 0 auto 1.2rem; }
 .choix-partage {
     flex: 1; min-width: 0; min-height: 44px; padding: 0.6rem 0.9rem;
@@ -264,18 +254,15 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 @media (max-width: 700px) {
     .barre-partage { gap: 0.4rem; }
     .bouton-partage { padding: 0.5rem 0.7rem; }
-    .bouton-partage .lbl { display: none; }   /* sur téléphone : icônes seules */
+    .bouton-partage .lbl { display: none; } /* sur téléphone : icônes seules */
 }
 
-
-/* Téléphone : pendant la saisie (clavier ouvert), la barre des applis se cache.
-   Sur iPhone, les éléments « fixés en bas » flottent sinon au milieu de l'écran. */
+/* Téléphone : pendant la saisie (clavier ouvert) */
 @media (pointer: coarse) {
     body:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]):focus) .dock { display: none; }
 }
 
-
-/* ---------- Fenêtre « Me le rappeler » (commun/rappel.js) ---------- */
+/* Fenêtre "Me le rappeler" (commun/rappel.js) */
 .rappel-feuille { display: flex; flex-direction: column; gap: 0.9rem; }
 .rappel-quoi { display: flex; flex-direction: column; gap: 0.2rem; background: var(--hover-bg); border-radius: 12px; padding: 0.7rem 0.9rem; }
 .rappel-quoi small { color: var(--text-muted); font-size: 0.85rem; line-height: 1.4; }
@@ -290,7 +277,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .rappel-quand { font-size: 0.95rem; }
 .rappel-feuille a.bouton { text-decoration: none; text-align: center; justify-content: center; display: flex; align-items: center; }
 
-/* ---------- Supprimer son compte (commun/suppression-compte.js) ---------- */
+/* Supprimer son compte (commun/suppression-compte.js) */
 .compte-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .suppr-lien { color: #d1495b; font-size: 0.85rem; }
 .suppr-compte { display: flex; flex-direction: column; gap: 0.8rem; }

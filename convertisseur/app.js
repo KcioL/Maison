@@ -1,14 +1,4 @@
-// ==========================================
-// CONVERTISSEUR DE RECETTES
-// Appli chargée dans la page principale (voir commun/coquille.js).
-// Quatre outils, sans base de données :
-//   Portions  multiplie les quantités d'une liste d'ingrédients
-//             (collée, ou prise dans un carnet de recettes)
-//   Mesures   cups, cuillères, onces… <-> grammes et millilitres, et °F <-> °C
-//   Moule     adapte une recette à un moule d'une autre taille
-//   Devises   convertit un montant d'une monnaie à une autre (taux du jour)
-// Pages internes : #/convertisseur, #/convertisseur/mesures, #/convertisseur/moule, #/convertisseur/devises
-// ==========================================
+// Convertisseur de recettes
 import { db } from "../commun/firebase.js";
 import { ecouterMesPartages } from "../commun/partage.js";
 import { esc, toast } from "../commun/ui.js";
@@ -16,7 +6,7 @@ import {
     collection, getDocs, getDocsFromCache, query, orderBy
 } from "../commun/firestore.js";
 
-// ---------- Ingrédients : grammes pour 1 cup (240 ml) ----------
+// Ingrédients : grammes pour 1 cup (240 ml)
 const INGREDIENTS = [
     { id: "eau", nom: "Eau, lait, jus", gCup: 240 },
     { id: "farine", nom: "Farine", gCup: 125 },
@@ -54,7 +44,7 @@ const UNITES = [
 ];
 const unite = (id) => UNITES.find(u => u.id === id);
 
-// ---------- Nombres ----------
+// Nombres
 const FRACTIONS = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125, "⅕": 0.2 };
 function lireNombre(t) {
     t = String(t).trim().replace(",", ".");
@@ -66,11 +56,11 @@ function lireNombre(t) {
     const n = parseFloat(t);
     return Number.isFinite(n) ? n : null;
 }
-// écrit un nombre joliment : 1,5 → « 1 ½ » pour les petites quantités sans unité métrique
+// écrit un nombre joliment
 function ecrire(n, { fraction = false, unite: u = "" } = {}) {
     if (!Number.isFinite(n)) return "";
     const metrique = /^(g|kg|ml|cl|l|dl|mg)$/i.test(u);
-    if (/^(kg|l)$/i.test(u) && n < 10) return (Math.round(n * 20) / 20).toLocaleString("fr-FR");   // 0,75 kg
+    if (/^(kg|l)$/i.test(u) && n < 10) return (Math.round(n * 20) / 20).toLocaleString("fr-FR"); // 0,75 kg
     if (metrique) {
         if (n >= 100) n = Math.round(n / 5) * 5;
         else if (n >= 10) n = Math.round(n);
@@ -91,7 +81,7 @@ function ecrire(n, { fraction = false, unite: u = "" } = {}) {
     return (Math.round(n * 100) / 100).toLocaleString("fr-FR");
 }
 
-// Multiplie la première quantité d'une ligne d'ingrédient (« 200 g de farine », « 1/2 citron », « 2-3 œufs »)
+// Multiplie la première quantité d'une ligne d'ingrédient
 const MOTIF = /(\d+\s+\d+\/\d+|\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛⅕]|[½¼¾⅓⅔⅛⅕]|\d+(?:[.,]\d+)?)(\s*(?:-|à)\s*(\d+(?:[.,]\d+)?))?(\s*)([a-zA-Zµ]+)?/;
 function convertirLigne(ligne, facteur) {
     const m = ligne.match(MOTIF);
@@ -115,13 +105,13 @@ const S = {
     mesures: { quantite: 1, unite: "cup", ingredient: "farine", temp: 180, tempUnite: "c" },
     moule: { de: { forme: "rond", a: 24, b: 24 }, vers: { forme: "rond", a: 28, b: 28 } },
     carnets: [], recettes: {},
-    choix: { carnet: "", recette: "" },  // carnet et recette choisis : gardés quand la page se redessine
+    choix: { carnet: "", recette: "" },
     devises: { montant: "100", de: "EUR", vers: "USD", ...lireLocal("cv-devises") }
 };
 
 const facteurPortions = () => S.portions.facteur ?? ((S.portions.a || 0) / (S.portions.de || 1));
 
-// ---------- Rendu ----------
+// Rendu
 function rendre() {
     const onglets = [["portions", "🍽️ Portions"], ["mesures", "⚖️ Mesures"], ["moule", "🥧 Moule"], ["devises", "💱 Devises"]];
     zone.innerHTML = `
@@ -219,7 +209,7 @@ function pageMesures() {
 
 function majMesures() {
     const m = S.mesures, q = lireNombre(m.quantite), u = unite(m.unite), ing = INGREDIENTS.find(i => i.id === m.ingredient);
-    const densite = ing.gCup / 240;   // g par ml
+    const densite = ing.gCup / 240; // g par ml
     const tab = zone.querySelector("#cv-table");
     if (q === null || !u) { tab.innerHTML = `<p class="muet">Indique une quantité.</p>`; }
     else {
@@ -284,12 +274,10 @@ function majMoule() {
         <button type="button" class="cv-bouton principal" data-action="vers-portions">Appliquer aux ingrédients →</button>`;
 }
 
-// ---------- Devises ----------
-// Taux de référence du jour (banques centrales, dont la BCE), via Frankfurter : gratuit, sans clé.
-// Ils sont gardés sur l'appareil : la conversion marche aussi hors connexion, avec les derniers taux connus.
+// Devises
 const COURANTES = ["EUR", "USD", "GBP", "CHF", "CAD", "HUF", "JPY", "AUD", "CZK", "PLN", "RON", "SEK", "NOK", "DKK", "MAD", "TND", "TRY", "CNY", "THB"];
-const FRAICHEUR = 6 * 3600 * 1000;   // on redemande les taux au-delà de 6 h
-let TAUX = lireLocal("cv-taux");     // { rates: { EUR: 1, USD: 1.07… }, date: "2026-12-05", recupereLe, source }
+const FRAICHEUR = 6 * 3600 * 1000; // on redemande les taux au-delà de 6 h
+let TAUX = lireLocal("cv-taux");
 let chargementTaux = null;
 const nomsDevises = (() => { try { return new Intl.DisplayNames(["fr"], { type: "currency" }); } catch { return null; } })();
 const nomDevise = (c) => { const n = nomsDevises?.of(c); return n && n !== c ? n.charAt(0).toUpperCase() + n.slice(1) : c; };
@@ -300,7 +288,7 @@ function formatArgent(n, c) {
     catch { return `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${c}`; }
 }
 const formatTaux = (n) => n.toLocaleString("fr-FR", n >= 1 ? { maximumFractionDigits: 4 } : { maximumSignificantDigits: 4 });
-// les vraies monnaies : pas l'or, l'argent, les cryptos… (mais les francs CFA et Pacifique, oui)
+// les vraies monnaies : pas l'or, l'argent, les cryptos
 const estMonnaie = (c) => /^[A-Z]{3}$/.test(c) && (!c.startsWith("X") || ["XOF", "XAF", "XPF", "XCD"].includes(c)) && !["BTC", "ETH"].includes(c);
 
 async function telechargerTaux() {
@@ -379,18 +367,16 @@ function majDevises() {
         <p class="cv-gros">${esc(formatArgent(m * taux, d.vers))}</p>
         <p class="muet petit">1 ${esc(d.de)} = ${formatTaux(taux)} ${esc(d.vers)} · 1 ${esc(d.vers)} = ${formatTaux(1 / taux)} ${esc(d.de)}</p>`;
     // montants ronds, dans la monnaie de départ
-    // ex. forint -> euro : 1 000, 2 000, 5 000 Ft… plutôt que 1 Ft = 0,00 €
     const echelle = taux < 0.05 ? 10 ** Math.ceil(Math.log10(0.5 / taux)) : 1;
     const base = (taux >= 50 ? [1, 2, 5, 10, 20, 50, 100] : [1, 5, 10, 20, 50, 100, 200, 500]).map(v => v * echelle);
     rep.innerHTML = base.map(v => `<li><span>${esc(formatArgent(v, d.de))}</span><span>${esc(formatArgent(v * taux, d.vers))}</span></li>`).join("");
 }
 
-// ---------- Carnets de recettes (pour prendre les ingrédients) ----------
+// Carnets de recettes (pour prendre les ingrédients)
 function remplirCarnets() {
     const choix = zone.querySelector("#cv-carnet"); if (!choix) return;
     choix.hidden = !S.carnets.length;
     choix.innerHTML = `<option value="">📖 Prendre une recette du carnet…</option>` + S.carnets.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
-    // on garde le carnet choisi (et sa liste de recettes) pour pouvoir passer d'une recette à l'autre
     if (S.choix.carnet && !S.carnets.some(c => c.id === S.choix.carnet)) S.choix = { carnet: "", recette: "" };
     choix.value = S.choix.carnet;
     remplirRecettes();
@@ -419,7 +405,7 @@ async function chargerRecettes(cid) {
 
 const sauverDevises = () => { const { montant, de, vers } = S.devises; ecrireLocal("cv-devises", { montant, de, vers }); };
 
-// ---------- Actions ----------
+// Actions
 function brancher() {
     zone.addEventListener("input", (e) => {
         const t = e.target;
@@ -472,7 +458,7 @@ function brancher() {
     });
 }
 
-// ---------- Cycle de vie (coquille) ----------
+// Cycle de vie (coquille)
 export function demarrer(conteneur, outilsCoquille) {
     racine = conteneur; outils = outilsCoquille;
     zone = racine.querySelector("#cv-app");
@@ -481,7 +467,7 @@ export function demarrer(conteneur, outilsCoquille) {
     ecouterMesPartages("carnets", (liste) => { S.carnets = liste; S.recettes = {}; if (S.onglet === "portions") remplirCarnets(); });
 }
 
-// Met une recette dans le convertisseur : ses ingrédients, et « Recette pour » = son nombre de personnes
+// Met une recette dans le convertisseur
 function chargerRecette(rec) {
     S.portions.texte = (rec.ingredients || []).filter(x => !/^—.*—$/.test(String(x).trim())).join("\n");
     S.portions.source = rec.titre;
@@ -499,7 +485,7 @@ function chargerRecette(rec) {
 export function afficher(chemin = "") {
     const onglet = ["mesures", "moule", "devises"].includes(chemin) ? chemin : "portions";
     outils.titre("Convertisseur · Maison");
-    // arrivée depuis une recette (« Adapter les quantités »)
+    // arrivée depuis une recette ("Adapter les quantités")
     let venue = null;
     try { venue = JSON.parse(sessionStorage.getItem("convertir-recette") || "null"); sessionStorage.removeItem("convertir-recette"); } catch { }
     if (onglet !== S.onglet || !zone.innerHTML || venue) { S.onglet = onglet; rendre(); }

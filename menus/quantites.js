@@ -1,18 +1,9 @@
-// ==========================================
-// ADDITIONNER LES INGRÉDIENTS
-// « 200 g de crème » + « 20 cl de crème » + « 100 g de crème »  ->  « 300 g + 20 cl de crème »
-// « 1 oignon » + « 2 oignons »                                  ->  « 3 oignons »
-// « 1 c. à s. de paprika » + « 2 c. à c. de paprika »           ->  « 25 ml de paprika »
-//   (cuillère à soupe = 15 ml, cuillère à café = 5 ml)
-//
-//   lireIngredient("200 g de crème")  ->  { qte: 200, unite: "g", nom: "crème", lien: "de ", cle: "creme" }
-//   additionner([{ texte, plat }, …]) ->  [{ texte, cle, plats, nb, detail }]
-// ==========================================
+// Additionner les ingrédients
 
 const MOTS_NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, douze: 12, demi: 0.5, "demie": 0.5, one: 1, two: 2, three: 3, four: 4, five: 5, half: 0.5 };
 const FRACTIONS = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
 
-// Unités : famille (pour additionner), facteur vers l'unité de base, nom affiché (singulier, pluriel)
+// Unités : famille (pour additionner), facteur vers l'unité de base
 const UNITES = [
     { re: /^(?:kg|kilos?|kilogrammes?)\b\.?/i, famille: "masse", f: 1000 },
     { re: /^(?:mg|milligrammes?)\b\.?/i, famille: "masse", f: 0.001 },
@@ -21,13 +12,13 @@ const UNITES = [
     { re: /^(?:cl|centilitres?)\b\.?/i, famille: "volume", f: 10 },
     { re: /^(?:dl|décilitres?|decilitres?)\b\.?/i, famille: "volume", f: 100 },
     { re: /^(?:l|litres?)\b\.?/i, famille: "volume", f: 1000 },
-    { re: /^(?:c\.?\s*à\s*s\.?|c\.?\s*a\s*s\.?|cas|cs|cuill?(?:è|e)res?\s+à\s+soupe|cuil\.?\s+à\s+soupe|tbsps?|tablespoons?|cucharadas?)(?=\s|$|[,.)])\.?/i, famille: "volume", f: 15, cuillere: true },   // cuillère à soupe = 15 ml
-    { re: /^(?:c\.?\s*à\s*c\.?|c\.?\s*a\s*c\.?|cac|cc|cuill?(?:è|e)res?\s+à\s+(?:café|cafe|thé|the)|cuil\.?\s+à\s+café|tsps?|teaspoons?|cucharaditas?)(?=\s|$|[,.)])\.?/i, famille: "volume", f: 5, cuillere: true },    // cuillère à café = 5 ml
+    { re: /^(?:c\.?\s*à\s*s\.?|c\.?\s*a\s*s\.?|cas|cs|cuill?(?:è|e)res?\s+à\s+soupe|cuil\.?\s+à\s+soupe|tbsps?|tablespoons?|cucharadas?)(?=\s|$|[,.)])\.?/i, famille: "volume", f: 15, cuillere: true }, // cuillère à soupe = 15 ml
+    { re: /^(?:c\.?\s*à\s*c\.?|c\.?\s*a\s*c\.?|cac|cc|cuill?(?:è|e)res?\s+à\s+(?:café|cafe|thé|the)|cuil\.?\s+à\s+café|tsps?|teaspoons?|cucharaditas?)(?=\s|$|[,.)])\.?/i, famille: "volume", f: 5, cuillere: true }, // cuillère à café = 5 ml
     { re: /^(?:oz|ounces?)\b\.?/i, famille: "oz", f: 1 },
     { re: /^(?:lbs?|pounds?)\b\.?/i, famille: "lb", f: 1 },
     { re: /^(?:cups?|tasses?)\b/i, famille: "tasse", f: 1 }
 ];
-// unités qui se comptent (« 2 gousses d'ail ») : gardées telles quelles, au singulier
+// unités qui se comptent ("2 gousses d'ail")
 const UNITES_COMPTEES = ["gousse", "tranche", "boîte", "boite", "sachet", "pincée", "pincee", "verre", "pot", "filet", "brin", "feuille", "poignée", "poignee", "botte", "bouquet", "morceau", "paquet", "tablette", "barquette", "brique", "bouteille", "canette", "rouleau", "pavé", "pave", "branche", "tige", "zeste", "noix", "noisette", "carré", "carre", "clove", "slice", "can", "pinch", "handful", "scoop"];
 const NOMS_UNITES = {
     masse: null, volume: null,
@@ -35,7 +26,7 @@ const NOMS_UNITES = {
 };
 
 const sansAccents = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// clé pour reconnaître un même ingrédient : sans accents, sans « de », au singulier, sans précisions
+// clé pour reconnaître un même ingrédient
 export function cleNom(nom, entier = false) {
     const t = sansAccents(nom);
     return (entier ? t.replace(/[,;]/g, " ") : t)
@@ -50,14 +41,14 @@ export function cleNom(nom, entier = false) {
 }
 
 function lireNombre(t) {
-    // « 1,5 », « 1.5 », « 1/2 », « 1 1/2 », « ½ », « 1½ », « deux »
+    // "1,5", "1.5", "1/2", "1 1/2", "½", "1½", "deux"
     let m = t.match(/^(\d+)\s+(\d+)\/(\d+)(?=\s|$|[a-zA-Zµ])/);
     if (m) return { v: +m[1] + +m[2] / +m[3], reste: t.slice(m[0].length) };
     m = t.match(/^(\d+)\/(\d+)(?=\s|$|[a-zA-Z])/);
     if (m) return { v: +m[1] / +m[2], reste: t.slice(m[0].length) };
     m = t.match(/^(\d+)?\s*([½¼¾⅓⅔⅛])/);
     if (m) return { v: (m[1] ? +m[1] : 0) + FRACTIONS[m[2]], reste: t.slice(m[0].length) };
-    m = t.match(/^(\d+(?:[.,]\d+)?)(?!\s*[-–à]\s*\d)/);       // pas « 2-3 » ni « 2 à 3 »
+    m = t.match(/^(\d+(?:[.,]\d+)?)(?!\s*[-–à]\s*\d)/); // pas "2-3" ni "2 à 3"
     if (m && !/^\d+(?:[.,]\d+)?\s*[-–]\s*\d/.test(t)) return { v: parseFloat(m[1].replace(",", ".")), reste: t.slice(m[0].length) };
     m = t.match(/^([a-zéèê]+)\s+/i);
     if (m && MOTS_NOMBRES[m[1].toLowerCase()] != null) return { v: MOTS_NOMBRES[m[1].toLowerCase()], reste: t.slice(m[0].length), mot: true };
@@ -68,7 +59,7 @@ export function lireIngredient(texte) {
     const brut = String(texte || "").trim().replace(/\s+/g, " ");
     if (!brut) return null;
     const n = lireNombre(brut);
-    // sans quantité (« Sel, poivre ») : on garde tout le texte pour le reconnaître
+    // sans quantité ("Sel, poivre")
     if (!n) return { qte: null, unite: null, famille: null, nom: brut, lien: "", cle: cleNom(brut, true), texte: brut };
     let reste = n.reste.trim();
     let unite = null, famille = null, f = 1, cuillere = false;
@@ -80,7 +71,7 @@ export function lireIngredient(texte) {
         const m = reste.match(/^([a-zàâäéèêëîïôöùûüç]+)(?=\s|$)/i);
         const mot = m && sansAccents(m[1]).replace(/(?:s|x)$/, "");
         const compte = mot && UNITES_COMPTEES.find(u => sansAccents(u) === mot);
-        // « 2 gousses d'ail » : unité comptée seulement si un complément suit (« de », « d' »)
+        // "2 gousses d'ail" : unité comptée seulement si un complément suit
         if (compte && /^\S+\s+(?:de|d['’]|du|des|of)\b/i.test(reste)) {
             famille = "u:" + sansAccents(compte); unite = compte; reste = reste.slice(m[0].length).trim();
         }
@@ -92,7 +83,7 @@ export function lireIngredient(texte) {
     return { qte: n.v * f, unite, famille: famille || "piece", nom, lien, cle: cleNom(nom), texte: brut, cuillere };
 }
 
-// ---------- Écriture des quantités ----------
+// Écriture des quantités
 const nombre = (v) => {
     const r = Math.round(v * 100) / 100;
     if (Math.abs(r - Math.round(r)) < 0.01) return String(Math.round(r));
@@ -108,7 +99,7 @@ function quantite(famille, v, unite) {
     const [s, p] = NOMS_UNITES[famille] || [famille, famille];
     return `${nombre(v)} ${v > 1 ? p : s}`;
 }
-// « pâte brisée » -> « pâtes brisées », « pomme de terre » -> « pommes de terre » (on s'arrête à « de », « à »…)
+// "pâte brisée" -> "pâtes brisées"
 function pluriel(nom) {
     const mots = nom.split(" ");
     for (let i = 0; i < mots.length; i++) {
@@ -118,8 +109,7 @@ function pluriel(nom) {
     return mots.join(" ");
 }
 
-// ---------- Additionner ----------
-// entrees : [{ texte, plat }] -> [{ texte, cle, plats, nb, detail }]
+// Additionner
 export function additionner(entrees) {
     const groupes = new Map();
     for (const { texte, plat } of entrees) {
@@ -143,8 +133,8 @@ export function additionner(entrees) {
     const out = [];
     for (const g of groupes.values()) {
         let texte;
-        if (!g.par.size) texte = g.premier.texte;                       // aucune quantité : « Sel, poivre »
-        else if (g.nb === 1 && !g.premier.cuillere) texte = g.premier.texte;   // une seule fois : texte d'origine (sauf cuillères -> ml)
+        if (!g.par.size) texte = g.premier.texte; // aucune quantité : "Sel, poivre"
+        else if (g.nb === 1 && !g.premier.cuillere) texte = g.premier.texte;
         else {
             const morceaux = [...g.par.values()];
             const avecUnite = morceaux.filter(q => q.famille !== "piece");

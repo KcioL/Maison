@@ -1,11 +1,4 @@
-/* ==========================================
-   DASHBOARD
-   Toutes les règles commencent par .vue-dashboard : elles ne s'appliquent
-   qu'à cette appli et ne débordent pas sur les autres.
-   Pour ajouter une règle, garde ce préfixe (.vue-dashboard .ma-classe { … }).
-   ========================================== */
-
-/* --- GRILLE DES CARTES --- */
+/* Dashboard */
 .vue-dashboard .dashboard-grid{
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -14,7 +7,7 @@
     margin: 0 auto;
 }
 
-/* --- WIDGET HORLOGE (Dégradé chaud) --- */
+/* WIDGET HORLOGE (Dégradé chaud) */
 .vue-dashboard .time-widget{ 
     background: linear-gradient(135deg, #f4a261 0%, #e76f51 100%); 
     color: white; 
@@ -24,7 +17,7 @@
 .vue-dashboard #clock{ font-size: 4rem; font-weight: 800; margin: 0.5rem 0; letter-spacing: -2px; }
 .vue-dashboard #date{ font-size: 1.1rem; opacity: 0.9; font-weight: 500; }
 
-/* --- WIDGET MÉTÉO (Interactif) --- */
+/* WIDGET MÉTÉO (Interactif) */
 .vue-dashboard .weather-widget-container{
     cursor: pointer;
     transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -48,7 +41,7 @@
     flex-shrink: 0;
 }
 .vue-dashboard .delete-btn:hover{ opacity: 1; }
-/* --- MODALE MÉTÉO (Pop-up) --- */
+/* MODALE MÉTÉO (Pop-up) */
 .vue-dashboard .modal{
     display: none; 
     position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
@@ -85,7 +78,7 @@
 }
 .vue-dashboard #search-city-btn:hover{ background: var(--strong-hover); }
 
-/* --- PRÉVISIONS 5 JOURS --- */
+/* Prévisions 5 jours */
 .vue-dashboard .forecast-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 1rem; }
 
 .vue-dashboard .forecast-day{
@@ -108,7 +101,7 @@
 .vue-dashboard .forecast-temp{ font-weight: 800; color: var(--text-main); margin: 0.5rem 0; font-size: 1.2rem; }
 .vue-dashboard .forecast-desc{ font-size: 0.75rem; color: var(--weather-desc); text-transform: capitalize; font-weight: 600; }
 
-/* --- DÉTAILS 3H (HOURLY) --- */
+/* Détails 3h (hourly) */
 .vue-dashboard .hourly-grid{ display: flex; overflow-x: auto; gap: 1rem; padding-bottom: 15px; }
 .vue-dashboard .hourly-item{
     background: var(--weather-card-bg);
@@ -124,7 +117,7 @@
 
 .vue-dashboard .hourly-grid::-webkit-scrollbar{ height: 8px; }
 .vue-dashboard .hourly-grid::-webkit-scrollbar-thumb{ background: var(--scroll-thumb); border-radius: 10px; }
-/* --- WIDGET ROUE DU DESTIN --- */
+/* Widget roue du destin */
 .vue-dashboard .wheel-widget{
     text-align: center;
     justify-content: center;
@@ -189,15 +182,12 @@
     transform: translateY(1px);
 }
 
-/* ==========================================
-   TÉLÉPHONE
-   ========================================== */
+/* Téléphone */
 @media (max-width: 700px) {
     .vue-dashboard .dashboard-grid{ grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .vue-dashboard .widget{ min-width: 0; }
 
-    /* Ordre pensé pour le téléphone : l'heure et la météo en un coup d'œil,
-       puis la liste de courses (le plus utilisé), la roue en dernier */
+    /* Ordre pensé pour le téléphone : l'heure et la météo en un coup d'œil */
     .vue-dashboard .time-widget{ order: 1; }
     .vue-dashboard .weather-widget-container{ order: 2; }
     .vue-dashboard .wheel-widget{ order: 4; }
@@ -218,7 +208,7 @@
     .vue-dashboard .modal-content{
         width: 100%; max-width: none; max-height: 88vh; overflow-y: auto;
         border-radius: 24px 24px 0 0;
-        /* en bas : la place de la barre des applis, pour que les prévisions restent au-dessus */
+        /* en bas : la place de la barre des applis */
         padding: 1.5rem 1.1rem calc(var(--hauteur-onglets) + 0.5rem);
     }
     .vue-dashboard .close-btn{ top: 12px; right: 16px; width: 44px; height: 44px; display: grid; place-items: center; }
@@ -238,9 +228,7 @@
     .vue-dashboard .weather-widget-container:hover{ border-color: transparent; }
 }
 
-/* ==========================================
-   LISTES PARTAGÉES (courses, à faire)
-   ========================================== */
+/* LISTES PARTAGÉES (courses, à faire) */
 .vue-dashboard .listes-zone{
     grid-column: 1 / -1;
     display: grid;
@@ -299,6 +287,6 @@
     .vue-dashboard .liste-label input{ width: 24px; height: 24px; }
     .vue-dashboard .liste-suppr{ width: 44px; height: 44px; }
     .vue-dashboard .liste-bouton{ padding: 0.5rem 0.7rem; }
-    .vue-dashboard .liste-bouton .lbl{ display: none; }   /* sur téléphone : icônes seules */
+    .vue-dashboard .liste-bouton .lbl{ display: none; } /* sur téléphone : icônes seules */
     .vue-dashboard .liste-outils{ gap: 0.4rem; }
 }

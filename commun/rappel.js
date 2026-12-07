@@ -1,24 +1,11 @@
-// ==========================================
-// RAPPELS SUR LE TÉLÉPHONE
-// Un site ne peut pas programmer seul une notification pour plus tard
-// (il faudrait un serveur payant). On passe donc par l'agenda du téléphone :
-// l'appli crée un évènement avec une alerte à l'heure voulue, qui sonne
-// même quand le site est fermé.
-//   - « Agenda du téléphone » : un fichier .ics (iPhone : Calendrier,
-//     Android : Google Agenda ou l'agenda du téléphone, ordinateur : Outlook…)
-//   - « Google Agenda » : la page d'ajout d'évènement de Google Agenda
-//   L'évènement contient une alerte à l'heure choisie : le téléphone affiche
-//   une notification à ce moment-là, sans avoir à ouvrir l'agenda.
-//
-//   ficheRappel({ titre, description, quandChoisi: (date) => … })
-// ==========================================
+// Rappels sur le téléphone
 import { esc, ouvrirFeuille, toast } from "./ui.js";
 
 const deux = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}${deux(d.getMonth() + 1)}${deux(d.getDate())}T${deux(d.getHours())}${deux(d.getMinutes())}00`;
 const utc = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const echapper = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-// lignes de 75 octets au plus (règle du format), sans couper un caractère en deux
+// lignes de 75 octets au plus (règle du format)
 const plier = (l) => {
     const enc = new TextEncoder(), out = [];
     let ligne = "", taille = 0;
@@ -38,7 +25,7 @@ export function fichierIcs({ titre, description = "", debut, dureeMin = 30 }) {
         "BEGIN:VEVENT",
         `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@maison`,
         `DTSTAMP:${utc(new Date())}`,
-        `DTSTART:${local(debut)}`,       // heure locale du téléphone
+        `DTSTART:${local(debut)}`, // heure locale du téléphone
         `DTEND:${local(fin)}`,
         plier(`SUMMARY:${echapper(titre)}`),
         plier(`DESCRIPTION:${echapper(description)}`),
@@ -55,17 +42,9 @@ export function lienGoogleAgenda({ titre, description = "", debut, dureeMin = 30
 
 const estIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-// Ouvre le fichier .ics : l'iPhone propose « Ajouter au calendrier », Android ouvre l'agenda
-// Adresse de TON service de rappels sur Cloudflare (voir cloudflare/rappel-worker.js).
-// Tant qu'elle est vide, on utilise le service public ics.agical.io.
-//   ex. "https://rappel-maison.mon-compte.workers.dev"
+// Ouvre le fichier .ics
 export const SERVICE_RAPPELS = "https://rappel-maison.gardien64.workers.dev";
 
-// iPhone : Apple refuse les fichiers d'agenda fabriqués par la page elle-même
-// (rien ne s'affiche). Il faut une vraie adresse internet qui renvoie l'évènement :
-// on utilise le service gratuit ics.agical.io, qui fabrique le fichier à partir des
-// informations passées dans l'adresse (titre, date, description, alerte).
-// L'iPhone affiche alors l'évènement avec « Ajouter au calendrier ».
 export function lienIcsEnLigne({ titre, description = "", debut, dureeMin = 30 }) {
     if (SERVICE_RAPPELS) {
         const q = new URLSearchParams({ titre, description, debut: debut.toISOString(), duree: String(dureeMin) });
@@ -87,7 +66,7 @@ export function ouvrirIcs(ics, nom = "rappel.ics", evenement = null) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// ---------- Les moments proposés ----------
+// Les moments proposés
 function a(d, h, m = 0) { const x = new Date(d); x.setHours(h, m, 0, 0); return x; }
 function plusJours(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 export function momentsProposes(maintenant = new Date()) {
@@ -95,7 +74,7 @@ export function momentsProposes(maintenant = new Date()) {
     const ceSoir = a(maintenant, 18);
     if (maintenant < a(maintenant, 17, 30)) l.push({ id: "soir", nom: "Ce soir 18 h", date: ceSoir });
     l.push({ id: "demain", nom: "Demain 18 h", date: a(plusJours(maintenant, 1), 18) });
-    // le prochain vendredi 18 h (pas aujourd'hui ni demain : déjà proposés)
+    // le prochain vendredi 18 h
     let v = plusJours(maintenant, 1);
     while (v.getDay() !== 5 || v <= a(plusJours(maintenant, 1), 23)) v = plusJours(v, 1);
     l.push({ id: "vendredi", nom: `Vendredi ${v.getDate()} à 18 h`, date: a(v, 18) });
@@ -106,7 +85,7 @@ export function momentsProposes(maintenant = new Date()) {
     l.sort((x, y) => x.date - y.date);
     return l.filter((x, i) => !l.slice(0, i).some(y => +y.date === +x.date));
 }
-// Par défaut : le vendredi 18 h qui vient (s'il est dans les 4 jours), sinon demain 18 h
+// Par défaut : le vendredi 18 h qui vient (s'il est dans les 4 jours)
 export function momentParDefaut(l, maintenant = new Date()) {
     const v = l.find(x => x.id === "vendredi");
     if (v && (v.date - maintenant) / 864e5 <= 4.5) return v.id;
@@ -117,7 +96,7 @@ export function momentParDefaut(l, maintenant = new Date()) {
 const dateLongue = (d) => d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const isoJour = (d) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
 
-// La fenêtre « Me le rappeler »
+// La fenêtre "Me le rappeler"
 export function ficheRappel({ titre, description = "", intro = "", nomFichier = "rappel.ics", quandChoisi = () => {} }) {
     const moments = momentsProposes();
     let choix = momentParDefaut(moments);
@@ -125,7 +104,7 @@ export function ficheRappel({ titre, description = "", intro = "", nomFichier = 
     const dateChoisie = () => {
         if (choix !== "autre") return moments.find(m => m.id === choix).date;
         const cj = f.corps.querySelector("[name=jour]"), ch = f.corps.querySelector("[name=heure]");
-        if (!cj) return dernier;      // le champ n'est pas encore affiché : on part du dernier moment choisi
+        if (!cj) return dernier;
         const j = cj.value, h = ch?.value || "18:00";
         if (!j) return null;
         const [an, mo, da] = j.split("-").map(Number), [hh, mi] = h.split(":").map(Number);

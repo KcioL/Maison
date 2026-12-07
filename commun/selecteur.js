@@ -1,17 +1,4 @@
-// ==========================================
-// SÉLECTEUR DE PARTAGE
-// La barre « liste déroulante + Partager + Renommer + Supprimer » des applis
-// qui gèrent des éléments partagés (abonnements, foyers…), prête à l'emploi.
-//
-//   const sel = selecteurPartage({
-//       collection: "abonnements", quoi: "ce budget", nomNouveau: "Nouveau budget",
-//       etiquette: "Nom du budget", exemple: "Ex. Abonnements du foyer",
-//       memo: "abonnements-courant", supprimerContenu: async (id) => …,
-//       quandChange: (element, liste) => …   // élément ouvert (ou null), liste complète
-//   });
-//   zone.innerHTML = sel.barre() + …;  sel.brancher(zone);
-//   sel.courant()  sel.liste()  sel.charge()  sel.creer(nom)
-// ==========================================
+// Sélecteur de partage
 import { compte } from "./compte.js";
 import { ecouterMesPartages, creerPartage, ouvrirAcces, supprimerOuQuitter, renommerPartage } from "./partage.js";
 import { esc, toast, demanderTexte } from "./ui.js";
@@ -23,7 +10,7 @@ const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 export function selecteurPartage({ collection, quoi, nomNouveau, etiquette = "Nom", exemple = "", memo, supprimerContenu, quandChange, quandErreur }) {
     let liste = [], id = null, charge = false, voulu = null;
     const courant = () => liste.find(x => x.id === id) || null;
-    // prévient l'appli, et note ce qui est à l'écran (pour le petit rond « nouveau »)
+    // prévient l'appli, et note ce qui est à l'écran
     const changer = () => { affiche(collection, courant()?.id); quandChange(courant(), liste); };
 
     ecouterMesPartages(collection, (nouvelle) => {
@@ -88,9 +75,6 @@ export function selecteurPartage({ collection, quoi, nomNouveau, etiquette = "No
     return { barre, brancher, creer, courant, liste: () => liste, charge: () => charge };
 }
 
-// Écoute en direct un document ou une requête ; si le serveur refuse l'accès
-// (élément tout juste créé ou partagé), réessaie quelques fois.
-//   ecouterAvecReessai(() => onSnapshot(ref, ok, ko), toujoursValable)
 export function ecouterAvecReessai(abonner, toujoursValable, essai = 0) {
     let arret = null, fini = false;
     const lancer = (n) => {

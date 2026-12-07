@@ -1,18 +1,4 @@
-// ==========================================
 // NOUVEAUTÉS : le petit rond à côté du logo de chaque appli
-//
-// Il n'apparaît que si quelqu'un d'autre a changé quelque chose
-// (un article ajouté dans la liste de courses, une recette, un entretien…)
-// et disparaît dès qu'on a ouvert l'élément concerné.
-//
-// Comment ça marche :
-//   - chaque écriture dans le contenu d'un élément partagé (listes/{id}/articles/…)
-//     met à jour, sur l'élément, le champ  activite: { le, par }   (voir commun/firestore.js) ;
-//   - pour chaque compte, vus/{uid} retient la dernière activité vue de chaque élément
-//     (sur tous ses appareils) ;
-//   - une appli dit quel élément elle affiche :  affiche("listes", id, "courses") ;
-//     quand cette appli est à l'écran, l'élément est marqué comme vu.
-// ==========================================
 import { db } from "./firebase.js";
 import { compte } from "./compte.js";
 import { ecouterMesPartages } from "./partage.js";
@@ -24,29 +10,28 @@ export const COLLECTIONS = {
     abonnements: "abonnements", foyers: "loyer", vehicules: "garage", menus: "menus", meubles: "meubles"
 };
 
-const elements = {};          // collection -> [{ id, ownerId, activite }]
-let vus = null;               // { "listes__abc": le } ; null tant que pas chargé
+const elements = {};
+let vus = null;
 let vusExiste = false;
 let arrets = [];
-const affiches = new Map();   // "collection|emplacement" -> id
+const affiches = new Map(); // "collection|emplacement" -> id
 let appliActive = null;
 const ecouteurs = new Set();
 const cle = (col, id) => `${col}__${id}`;
 const refVus = () => doc(db, "vus", compte.uid);
 
-// ---------- Lecture ----------
-// L'élément a-t-il du nouveau pour moi ?
+// Lecture
 export function aDuNouveau(col, el) {
     if (!vus || !el) return false;
     const v = vus[cle(col, el.id)], a = el.activite;
-    if (!a) return v === undefined && el.ownerId !== compte.uid;   // tout juste partagé avec moi
-    if (a.par === compte.uid) return false;                         // c'est moi qui ai changé
+    if (!a) return v === undefined && el.ownerId !== compte.uid; // tout juste partagé avec moi
+    if (a.par === compte.uid) return false; // c'est moi qui ai changé
     return v !== a.le;
 }
 export function nouveauPour(col, id) {
     return aDuNouveau(col, (elements[col] || []).find(x => x.id === id));
 }
-// { dashboard: true, stock: false, … }
+// { dashboard: true, stock: false, ... }
 export function etatApplis() {
     const r = {};
     for (const [col, app] of Object.entries(COLLECTIONS)) r[app] = (elements[col] || []).some(x => aDuNouveau(col, x));
@@ -54,7 +39,7 @@ export function etatApplis() {
 }
 export function surNouveautes(fn) { ecouteurs.add(fn); fn(etatApplis()); return () => ecouteurs.delete(fn); }
 
-// ---------- Ce qu'on regarde ----------
+// Ce qu'on regarde
 export function affiche(col, id, emplacement = "") {
     const k = `${col}|${emplacement}`;
     if (affiches.get(k) === (id || null)) return;
@@ -88,7 +73,7 @@ function prevenir() {
     marquerOptions();
 }
 
-// Dans les listes déroulantes (choix de la liste, du carnet…), « ● » devant ce qui a du nouveau
+// Dans les listes déroulantes (choix de la liste, du carnet...)
 function marquerOptions() {
     const ids = new Set();
     for (const [col, liste] of Object.entries(elements)) liste.forEach(x => { if (aDuNouveau(col, x)) ids.add(x.id); });
@@ -105,7 +90,7 @@ const observateur = new MutationObserver(() => {
     attenteOptions = requestAnimationFrame(() => { attenteOptions = 0; marquerOptions(); });
 });
 
-// ---------- Démarrage ----------
+// Démarrage
 let attendus = 0;
 export function demarrer() {
     arreter();
@@ -131,7 +116,7 @@ export function demarrer() {
     if (zone) observateur.observe(zone, { childList: true, subtree: true });
 }
 
-// Première fois (aucun « vu » enregistré) : tout ce qui existe déjà compte comme vu
+// Première fois (aucun "vu" enregistré)
 let initialise = false;
 function pret() {
     if (initialise || vus === null || vusExiste || attendus > 0) return;
@@ -152,10 +137,8 @@ export function arreter() {
 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifier(); else viderSignaux(); });
 
-// ---------- Écriture : « il s'est passé quelque chose ici » ----------
-// Appelé par commun/firestore.js à chaque ajout / modification dans un élément partagé.
-// On regroupe les écritures rapprochées (2 s) en un seul signal.
-const enAttente = new Map();   // "col/id" -> minuteur
+// Écriture : "il s'est passé quelque chose ici"
+const enAttente = new Map(); // "col/id" -> minuteur
 export function signalerChemin(chemin) {
     const p = String(chemin || "").split("/");
     if (p.length < 3 || !COLLECTIONS[p[0]] || !compte.uid) return;

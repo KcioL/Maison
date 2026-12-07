@@ -1,8 +1,4 @@
-/* ==========================================
-   MENUS DE LA SEMAINE
-   Toutes les règles commencent par .vue-menus : elles ne s'appliquent
-   qu'à cette appli (sauf les fiches, en bas, qui s'ouvrent par-dessus la page).
-   ========================================== */
+/* Menus de la semaine */
 
 .vue-menus .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-menus .muet{ color: var(--text-muted); }
@@ -67,7 +63,7 @@
 }
 .vue-menus .me-ajout:hover{ border-color: var(--accent); color: var(--accent); }
 
-/* ---------- Fiches (par-dessus la page) ---------- */
+/* Fiches (par-dessus la page) */
 .feuille .me-form{ display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .feuille .me-form2{ display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .feuille .me-form2 > *{ min-width: 0; }

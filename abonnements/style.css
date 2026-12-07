@@ -1,8 +1,4 @@
-/* ==========================================
-   ABONNEMENTS
-   Toutes les règles commencent par .vue-abonnements : elles ne s'appliquent
-   qu'à cette appli (sauf la fiche, en bas, qui s'ouvre par-dessus la page).
-   ========================================== */
+/* Abonnements */
 
 .vue-abonnements .titre-emoji{ font-size: 1.4em; line-height: 1; }
 .vue-abonnements .muet{ color: var(--text-muted); }

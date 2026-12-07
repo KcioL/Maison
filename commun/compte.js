@@ -1,14 +1,4 @@
-// ==========================================
 // COMPTE (une seule connexion pour tout le site)
-//
-// Comptes e-mail Firebase Auth (les mêmes que sur ton autre site).
-// L'annuaire (collection « annuaire », clé = e-mail) permet de retrouver
-// quelqu'un par son e-mail pour lui partager un stock, une liste ou un carnet.
-// On ne peut s'y inscrire qu'avec un e-mail vérifié.
-//
-// Utilisation dans une appli :  outils.compte.uid, outils.compte.email,
-//   outils.compte.nom, nomDe(uid, email), chercherParEmail(email)…
-// ==========================================
 import { app, db } from "./firebase.js";
 import {
     getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
@@ -17,35 +7,32 @@ import {
 import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const auth = getAuth(app);
-const INDICE = "maison-connecte";   // retenu dans le navigateur : « déjà connecté »
+const INDICE = "maison-connecte";
 
 export const emailCle = (e) => String(e || "").trim().toLowerCase();
 
-// Ce qu'on sait du compte connecté (null tant que personne n'est connecté)
+// Ce qu'on sait du compte connecté
 export const compte = {
     uid: null, email: "", nom: "", verifie: false, user: null
 };
 
-// Le navigateur se souvient-il d'une connexion ? (permet d'afficher le site tout de suite)
+// Le navigateur se souvient-il d'une connexion ?
 export function probablementConnecte() {
     try { return localStorage.getItem(INDICE) === "1"; } catch { return false; }
 }
 
-// Résolu dès que Firebase sait si quelqu'un est connecté (avec l'utilisateur ou null)
+// Résolu dès que Firebase sait si quelqu'un est connecté
 let resoudrePret;
 export const pret = new Promise(r => { resoudrePret = r; });
 
 const ecouteurs = new Set();
 export function surChangement(fn) { ecouteurs.add(fn); return () => ecouteurs.delete(fn); }
 
-// Firestore ne regarde pas « u.emailVerified » mais le jeton de connexion, qui peut dater
-// d'avant la vérification de l'e-mail (il n'est renouvelé que toutes les heures).
-// Dans ce cas les écritures « réservées aux comptes vérifiés » (prénom, annuaire) sont refusées :
-// on redemande un jeton à jour.
+// Firestore ne regarde pas "u.emailVerified" mais le jeton de connexion
 async function jetonAJour(u = auth.currentUser) {
     if (!u) return false;
     try {
-        if (!u.emailVerified) await u.reload();          // vérifié depuis un autre appareil / onglet ?
+        if (!u.emailVerified) await u.reload();
         if (!u.emailVerified) return false;
         const jeton = await u.getIdTokenResult();
         if (jeton.claims.email_verified !== true) await u.getIdToken(true);
@@ -68,7 +55,7 @@ onAuthStateChanged(auth, async (u) => {
     ecouteurs.forEach(fn => fn(u || null));
 });
 
-// ---------- Connexion ----------
+// Connexion
 export const ERREURS = {
     "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
     "auth/invalid-login-credentials": "E-mail ou mot de passe incorrect.",
@@ -92,10 +79,10 @@ export const motDePasseOublie = (email) => sendPasswordResetEmail(auth, email);
 export async function deconnecter() {
     try { localStorage.removeItem(INDICE); } catch { }
     await signOut(auth);
-    location.reload();   // on repart d'une page propre
+    location.reload(); // on repart d'une page propre
 }
 
-// ---------- Vérification de l'e-mail ----------
+// Vérification de l'e-mail
 export const envoyerVerification = () => sendEmailVerification(auth.currentUser);
 export async function actualiserVerification() {
     await auth.currentUser.reload();
@@ -106,8 +93,8 @@ export async function actualiserVerification() {
     return compte.verifie;
 }
 
-// ---------- Annuaire (e-mail -> compte, prénom) ----------
-const noms = new Map();   // uid -> prénom
+// Annuaire (e-mail -> compte, prénom)
+const noms = new Map(); // uid -> prénom
 
 async function inscrireAnnuaire() {
     if (!compte.uid || !compte.email) return;
@@ -131,7 +118,7 @@ export async function changerNom(nom) {
     try { await setDoc(ref, donnees); }
     catch (e) {
         if (e?.code !== "permission-denied") throw e;
-        // jeton d'avant la vérification de l'e-mail : on le renouvelle et on réessaie une fois
+        // jeton d'avant la vérification de l'e-mail
         await auth.currentUser.getIdToken(true);
         await setDoc(ref, donnees);
     }
@@ -149,8 +136,7 @@ export async function chercherParEmail(email) {
     return { uid: d.uid, name: d.name || emailCle(email).split("@")[0], email: emailCle(email) };
 }
 
-// Prénom d'un membre (avec son e-mail en secours). Synchrone : renvoie ce qu'on sait,
-// et va chercher le vrai prénom en arrière-plan (appelle quandConnu ensuite).
+// Prénom d'un membre (avec son e-mail en secours)
 export function nomDe(uid, email, quandConnu) {
     if (!uid) return "";
     if (uid === compte.uid) return compte.nom || "toi";

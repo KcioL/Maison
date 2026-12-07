@@ -1,28 +1,4 @@
-// ==========================================
-// LISTE DES APPLIS DU SITE
-// Chaque appli a son dossier, avec toujours les trois mêmes fichiers :
-//   vue.html   le contenu (HTML) de l'appli
-//   style.css  son style (règles préfixées par .vue-<id>)
-//   app.js     son code, qui exporte :
-//                demarrer(racine, outils)  appelé une seule fois
-//                afficher(chemin)          à chaque fois qu'on ouvre l'appli
-//                masquer()                 quand on part sur une autre appli
-//
-// Pour ajouter une appli « budget » :
-//   1. crée le dossier budget/ avec vue.html, style.css et app.js
-//      (copie un dossier existant comme modèle, par exemple dashboard/)
-//   2. ajoute un bloc ci-dessous
-//   3. si elle utilise la base, ajoute ses règles dans firestore.rules
-// Elle apparaît alors dans le menu et dans la barre d'onglets.
-//
-//   id     identifiant, utilisé dans l'adresse (#/budget) et la classe .vue-budget
-//   name   nom affiché (menu, barre sur ordinateur)
-//   short  nom court (barre d'onglets du téléphone)
-//   logo   image ronde, chemin depuis la racine (sinon l'emoji icon)
-//   style  "maison" pour reprendre le style cosy commun (commun/maison.css)
-// ==========================================
-
-// La page d'accueil (pas affichée comme une tuile du menu)
+// Liste des applis du site
 export const MENU = {
     id: "menu",
     name: "Menu",

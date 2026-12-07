@@ -1,13 +1,4 @@
-// ==========================================
 // SUPPRIMER SON COMPTE (et tout ce qui y est lié)
-//
-//   - ce que je possède (listes, stocks, carnets, programmes, abonnements, foyers,
-//     véhicules, menus, meubles) : supprimé avec tout son contenu, pour tout le monde ;
-//   - ce qu'on m'a partagé : je le quitte (le propriétaire garde ses données) ;
-//   - mes exercices Muscu perso, mes « vus », ma fiche dans l'annuaire ;
-//   - enfin le compte de connexion lui-même.
-// Firebase demande de retaper le mot de passe juste avant (sécurité).
-// ==========================================
 import { db } from "./firebase.js";
 import { compte, auth } from "./compte.js";
 import { esc, ouvrirFeuille, toast } from "./ui.js";
@@ -16,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { EmailAuthProvider, reauthenticateWithCredential, deleteUser } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
-// Ce que contient chaque élément partagé : sous-collections (et leurs propres sous-collections)
+// Ce que contient chaque élément partagé : sous-collections
 const CONTENU = {
     listes: [["articles"]],
     stocks: [["storages"], ["items"]],
@@ -30,7 +21,7 @@ const CONTENU = {
 };
 const NOMS = { listes: "liste", stocks: "stock", carnets: "carnet de recettes", programmes: "programme de muscu", abonnements: "liste d'abonnements", foyers: "foyer", vehicules: "véhicule", menus: "menus", meubles: "liste de meubles" };
 
-// Supprime une collection entière (et ce qu'il y a sous chaque document)
+// Supprime une collection entière
 async function viderCollection(ref, sous = []) {
     const snap = await getDocs(ref);
     for (const d of snap.docs) for (const [nom, sousSous] of sous) await viderCollection(collection(d.ref, nom), sousSous || []);
@@ -41,7 +32,7 @@ async function viderCollection(ref, sous = []) {
     }
 }
 
-// Inventaire : ce qui sera supprimé (à moi) et ce que je quitterai (partagé avec moi)
+// Inventaire : ce qui sera supprimé (à moi) et ce que je quitterai
 async function inventaire() {
     const mien = [], partage = [];
     for (const col of Object.keys(CONTENU)) {
@@ -68,7 +59,7 @@ async function toutSupprimer({ mien, partage }, progres) {
         for (const [nom, sous] of CONTENU[e.col]) await viderCollection(collection(e.ref, nom), sous || []);
         await deleteDoc(e.ref);
     }
-    // 3. mes exercices perso, mes « vus », ma fiche annuaire
+    // 3. mes exercices perso, mes "vus", ma fiche annuaire
     progres(`Derniers nettoyages… ${++n}/${total}`);
     const exos = await getDocs(query(collection(db, "exercicesPerso"), where("creePar", "==", compte.uid)));
     for (const d of exos.docs) await deleteDoc(d.ref);
