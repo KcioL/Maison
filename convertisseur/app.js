@@ -315,16 +315,18 @@ function chargerTaux({ forcer = false } = {}) {
     chargementTaux = telechargerTaux()
         .then(t => { TAUX = { ...t, recupereLe: Date.now() }; ecrireLocal("cv-taux", TAUX); S.devises.etat = ""; if (forcer) toast("Taux à jour ✔"); })
         .catch(() => { S.devises.etat = "erreur"; })
-        .finally(() => { chargementTaux = null; if (S.onglet === "devises") { if (zone.querySelector("#cv-dde")?.options.length <= 1) rendre(); else majDevises(); } });
+        .finally(() => { chargementTaux = null; if (S.onglet === "devises") { if (zone.querySelector("#cv-dde[data-vide]")) rendre(); else majDevises(); } });
 }
 function optionsDevises(choisie) {
     const codes = Object.keys(TAUX.rates || {}).filter(estMonnaie);
     if (!codes.includes(choisie)) codes.push(choisie);
-    const opt = (c) => `<option value="${esc(c)}" ${c === choisie ? "selected" : ""}>${drapeau(c)} ${esc(c)} · ${esc(nomDevise(c))}</option>`;
     const courantes = COURANTES.filter(c => codes.includes(c));
-    const autres = codes.filter(c => !COURANTES.includes(c)).sort((a, b) => nomDevise(a).localeCompare(nomDevise(b), "fr"));
-    return `<optgroup label="Les plus courantes">${courantes.map(opt).join("")}</optgroup>`
-        + (autres.length ? `<optgroup label="Toutes les monnaies">${autres.map(opt).join("")}</optgroup>` : "");
+    // la liste complète reprend aussi les courantes, triée par nom
+    const toutes = [...codes].sort((a, b) => nomDevise(a).localeCompare(nomDevise(b), "fr"));
+    const opt = (c, sel) => `<option value="${esc(c)}" ${sel ? "selected" : ""}>${drapeau(c)} ${esc(nomDevise(c))} (${esc(c)})</option>`;
+    const dansCourantes = courantes.includes(choisie);
+    return `<optgroup label="Les plus courantes">${courantes.map(c => opt(c, c === choisie)).join("")}</optgroup>`
+        + `<optgroup label="Toutes les monnaies (A-Z)">${toutes.map(c => opt(c, !dansCourantes && c === choisie)).join("")}</optgroup>`;
 }
 function pageDevises() {
     const d = S.devises;
@@ -333,7 +335,7 @@ function pageDevises() {
             <h2 class="widget-title">Conversion de monnaie</h2>
             <label class="cv-champ"><span>Montant</span><input id="cv-dm" inputmode="decimal" autocomplete="off" value="${esc(d.montant)}" placeholder="100"></label>
             <div class="cv-devises">
-                <label class="cv-champ"><span>De</span><select id="cv-dde">${optionsDevises(d.de)}</select></label>
+                <label class="cv-champ"><span>De</span><select id="cv-dde" ${TAUX.rates ? "" : "data-vide"}>${optionsDevises(d.de)}</select></label>
                 <button type="button" class="cv-inverser" data-action="inverser" aria-label="Inverser les deux monnaies" title="Inverser">⇅</button>
                 <label class="cv-champ"><span>Vers</span><select id="cv-dvers">${optionsDevises(d.vers)}</select></label>
             </div>
