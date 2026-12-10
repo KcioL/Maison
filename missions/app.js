@@ -7,7 +7,7 @@ import {
     collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch, query, orderBy, increment
 } from "../commun/firestore.js";
 import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, liensItineraire } from "./lieux.js";
-import { pluriel, RAYON_DEFAUT, prechargerTout } from "./lieux.js";
+import { pluriel, RAYON_DEFAUT, prechargerTout, surMiseAJour } from "./lieux.js";
 import { creerCarte, epingle } from "./carte.js";
 import { vuAvant, surNouveautes } from "../commun/nouveautes.js";
 
@@ -804,6 +804,21 @@ export function demarrer(conteneur, outilsCoquille) {
     });
     brancher();
     rendre();
+    // une liste de lieux plus complète arrive après coup (Overpass est lent) : on la montre
+    surMiseAJour((typeId, depuis, liste) => {
+        if (!S.maison || depuis.lat !== S.maison.lat || depuis.lng !== S.maison.lng || (depuis.rayon || RAYON_DEFAUT) !== rayon()) return;
+        const p = proches[`${typeId}|${S.maison.lat},${S.maison.lng}|${rayon()}`];
+        if (p) p.liste = liste;
+        const f = S.form;
+        if (f && S.vue === "nouvelle" && f.choixType !== "carte" && f.choixType !== "aucun"
+            && (f.choixType === "auto" ? f.type?.id : f.choixType) === typeId) {
+            f.candidats = liste; f.lieu = liste[0] || null; f.etat = liste.length ? "" : "vide";
+            if (S.carte) S.carte.cle = "";
+            majLieuFormulaire();
+        }
+        if (S.carte) S.carte.cle = "";
+        apresChangement();
+    });
     // le petit rond de l'appli vient de s'effacer : on redessine pour marquer les nouvelles missions
     surNouveautes(() => { if (S.gid && zone.isConnected) apresChangement(); });
 }

@@ -160,7 +160,7 @@ const adresseDe = (tags) => [[tags["addr:housenumber"], tags["addr:street"]].fil
 
 // les lieux de ce type les plus proches de « depuis » ({ lat, lng }), du plus proche au plus loin
 // résultats gardés une semaine sur l'appareil : la deuxième fois, c'est instantané
-const CLE_STOCKAGE = "missions-lieux-2";
+const CLE_STOCKAGE = "missions-lieux-3";
 const SEMAINE = 7 * 24 * 3600 * 1000;
 function lireStock() { try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch { return {}; } }
 function ecrireStock(cle, liste, { complet = false } = {}) {
@@ -177,23 +177,33 @@ export const RAYON_DEFAUT = 8;
 const rayonDe = (depuis) => Math.max(1, Math.min(100, Math.round(depuis.rayon || RAYON_DEFAUT)));
 const cleLieux = (typeId, depuis) => `${typeId}|${depuis.lat.toFixed(4)}|${depuis.lng.toFixed(4)}|${rayonDe(depuis)}`;
 
+// prévient l'appli quand une liste arrive plus complète après coup
+const ecouteursMaj = new Set();
+export function surMiseAJour(fn) { ecouteursMaj.add(fn); return () => ecouteursMaj.delete(fn); }
+
 export async function chercherProches(type, depuis, nombre = 5) {
     const cle = cleLieux(type.id, depuis);
     if (memoire.has(cle)) return memoire.get(cle);
     const garde = lireStock()[cle];
     if (garde && Date.now() - garde.le < SEMAINE && (garde.liste.length >= Math.min(3, nombre) || (garde.complet && garde.liste.length))) { memoire.set(cle, garde.liste); return garde.liste; }
-    // les deux services en même temps : Nominatim répond vite, Overpass est complet mais souvent lent
-    const parO = parOverpass(type, depuis).catch(e => { console.warn("Overpass", e); return null; });
-    let liste = await parNominatim(type, depuis).catch(e => { console.warn("Nominatim", e); return []; });
-    // assez de résultats : on attend Overpass 4 s au plus ; sinon jusqu'au bout
-    const o = liste.length >= nombre ? await Promise.race([parO, new Promise(ok => setTimeout(() => ok(null), 4000))]) : await parO;
+    // les deux services en même temps : Nominatim répond vite mais en oublie, Overpass est complet mais lent
+    const parO = parOverpass(type, depuis).catch(e => { console.warn("Overpass", e.message); return null; });
+    let liste = await parNominatim(type, depuis).catch(e => { console.warn("Nominatim", e.message); return []; });
+    // Nominatim a trouvé quelque chose : on l'affiche après 4 s au plus ; sinon on attend Overpass
+    const o = liste.length ? await Promise.race([parO, new Promise(ok => setTimeout(() => ok(null), 4000))]) : await parO;
     if (o) liste = liste.concat(o);
     if (!liste.length && !o) throw new Error("Recherche des lieux impossible");
     liste = ranger(liste, nombre, depuis);
     memoire.set(cle, liste);
-    if (liste.length) ecrireStock(cle, liste);
-    // Overpass arrivé après coup : la prochaine fois, la liste sera complète
-    if (!o) parO.then(r => { if (r?.length) ecrireStock(cle, ranger(liste.concat(r), nombre, depuis)); });
+    if (liste.length || o) ecrireStock(cle, liste, { complet: !!o });
+    // Overpass arrivé après coup : la liste complète remplace la première, à l'écran aussi
+    if (!o) parO.then(r => {
+        if (!r) return;
+        const complete = ranger(liste.concat(r), nombre, depuis);
+        memoire.set(cle, complete);
+        ecrireStock(cle, complete, { complet: true });
+        ecouteursMaj.forEach(fn => fn(type.id, depuis, complete));
+    });
     return liste;
 }
 
@@ -211,8 +221,8 @@ function ranger(liste, nombre, depuis) {
 // une seule requête, dans le rayon choisi
 async function parOverpass(type, depuis) {
     for (const rayon of [rayonDe(depuis) * 1000]) {
-        const q = `[out:json][timeout:25];(${type.filtres.map(f => `${f}(around:${rayon},${depuis.lat},${depuis.lng});`).join("")});out tags center 80;`;
-        const liste = (await overpass(q)).map(e => {
+        const q = `[out:json][timeout:40];(${type.filtres.map(f => `${f}(around:${rayon},${depuis.lat},${depuis.lng});`).join("")});out tags center 80;`;
+        const liste = (await overpass(q, 45000)).map(e => {
             const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
             if (lat == null || lng == null) return null;
             const tags = e.tags || {};
@@ -225,7 +235,12 @@ async function parOverpass(type, depuis) {
 
 // recherche « boulangerie » dans un carré autour de la maison (les rues « de la Boulangerie » sont écartées)
 const PAS_UN_LIEU = ["highway", "place", "boundary", "landuse", "natural", "waterway", "railway", "route"];
+// paires clé = valeur attendues pour ce type (ex. leisure = fitness_centre), pour trier les réponses de Nominatim
+const pairesDe = (type) => type.filtres.map(f => [...f.matchAll(/\["([^"]+)"(?:(=|~)"([^"]*)")?\]/g)])
+    .filter(c => c.length === 1 && c[0][2] === "=").map(c => [c[0][1], c[0][3]]);
 async function parNominatim(type, depuis, { fond = false } = {}) {
+    const paires = pairesDe(type);
+    const bonType = (x) => !paires.length || paires.some(([k, v]) => x.category === k && x.type === v);
     const requetes = [CLES_NOMINATIM[type.id] && `[${CLES_NOMINATIM[type.id]}]`, MOTS_RECHERCHE[type.id] || type.nom].filter(Boolean);
     let tout = [];
     for (const km of [rayonDe(depuis)]) {
@@ -234,7 +249,7 @@ async function parNominatim(type, depuis, { fond = false } = {}) {
         for (const [i, q] of requetes.entries()) {
             const r = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=50&accept-language=fr&bounded=1&viewbox=${boite}&q=${encodeURIComponent(q)}`, { fond });
             if (!r.ok) throw new Error("Nominatim " + r.status);
-            tout = tout.concat((await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category)).map(x => {
+            tout = tout.concat((await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category) && bonType(x)).map(x => {
                 const a = x.address || {}, lat = +x.lat, lng = +x.lon;
                 const rue = [a.house_number, a.road].filter(Boolean).join(" ");
                 return { nom: x.name || type.nom, lat, lng, adresse: [rue, a.city || a.town || a.village].filter(Boolean).join(", "), type: type.id, d: distance(depuis, { lat, lng }) };
