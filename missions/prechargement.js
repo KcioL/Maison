@@ -5,10 +5,10 @@ import { ecouterMesPartages } from "../commun/partage.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { prechargerTout } from "./lieux.js";
 
-const CLE = "missions-prechargement";
-const JOUR = 24 * 3600 * 1000;
+const CLE = "missions-prechargement-2";
+const JOUR = 24 * 3600 * 1000, HEURE = 3600 * 1000;
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE) || "{}"); } catch { return {}; } };
-const noter = (k) => { try { const v = lire(); v[k] = Date.now(); localStorage.setItem(CLE, JSON.stringify(v)); } catch { } };
+const noter = (k, fini) => { try { const v = lire(); v[k] = { le: Date.now(), fini: !!fini }; localStorage.setItem(CLE, JSON.stringify(v)); } catch { } };
 
 let arret = null, enCours = false;
 
@@ -28,10 +28,12 @@ export function demarrer() {
                     const m = snap?.exists() ? snap.data() : null;
                     if (!m) continue;
                     const k = `${m.lat.toFixed(4)},${m.lng.toFixed(4)},${m.rayon || 8}`;
-                    if (vus.has(k) || Date.now() - (lire()[k] || 0) < JOUR) continue;   // une fois par jour suffit
+                    // fini : une fois par jour suffit ; interrompu (serveur saturé) : on réessaie une heure plus tard
+                    const v = lire()[k];
+                    if (vus.has(k) || (v && Date.now() - v.le < (v.fini ? JOUR : HEURE))) continue;
                     vus.add(k);
-                    await prechargerTout({ lat: m.lat, lng: m.lng, rayon: m.rayon });
-                    noter(k);
+                    const fini = await prechargerTout({ lat: m.lat, lng: m.lng, rayon: m.rayon });
+                    noter(k, fini);
                 }
             } catch (e) { console.warn("Préchargement des lieux", e); }
             enCours = false;

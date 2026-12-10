@@ -106,13 +106,19 @@ export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10
 const OVERPASS = ["https://overpass-api.de/api/interpreter"];
 const memoire = new Map();
 
+let overpassEnPause = 0;
 async function overpass(requete, delai = 12000) {
+    if (Date.now() < overpassEnPause) throw new Error("Overpass en pause");
     let derniere;
     for (const url of OVERPASS) {
         const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), delai);
         try {
             const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: arret.signal });
-            if (!r.ok) throw new Error("Overpass " + r.status);
+            if (!r.ok) {
+                // 429 : trop de demandes ; 502/504 : serveur saturé
+                if ([429, 502, 503, 504].includes(r.status)) overpassEnPause = Date.now() + 3 * 60 * 1000;
+                throw new Error("Overpass " + r.status);
+            }
             const texte = await r.text();
             if (!texte.trim().startsWith("{")) throw new Error("Overpass : réponse inattendue");
             return JSON.parse(texte).elements || [];
@@ -134,11 +140,19 @@ function nominatim(url, { fond = false } = {}) {
         if (!fileOccupee) avancer();
     });
 }
+// quand Nominatim répond « trop de demandes » (429 / 503), on le laisse tranquille quelques minutes ;
+// sa page d'erreur n'a pas l'en-tête CORS, d'où l'erreur « blocked by CORS policy » dans la console
+let nominatimEnPause = 0;
+const PAUSE = 5 * 60 * 1000;
 async function avancer() {
     const tache = fileNominatim.shift();
     if (!tache) { fileOccupee = false; return; }
     fileOccupee = true;
-    fetch(tache.url).then(tache.ok, tache.ko);
+    if (Date.now() < nominatimEnPause) tache.ko(new Error("Nominatim en pause"));
+    else fetch(tache.url).then(r => {
+        if (r.status === 429 || r.status === 503) nominatimEnPause = Date.now() + PAUSE;
+        tache.ok(r);
+    }, (e) => { nominatimEnPause = Date.now() + PAUSE; tache.ko(e); });
     setTimeout(avancer, 1100);
 }
 
@@ -275,43 +289,33 @@ export function prechargerTout(depuis, { quandFini } = {}) {
     if (prechargements.has(k)) return prechargements.get(k);
     const travail = (async () => {
         const cleDe = (t) => cleLieux(t.id, depuis);
-        let restants = TYPES.filter(t => !frais(cleDe(t)));
-        if (!restants.length) return 0;
-        // 1. tout d'un coup avec Overpass, dans le rayon choisi, si ce n'est pas déjà fait cette semaine
-        const cleO = `missions-overpass|${k}`;
-        let dejaO = 0; try { dejaO = +localStorage.getItem(cleO) || 0; } catch { }
-        if (Date.now() - dejaO > SEMAINE) try {
-            const filtres = restants.flatMap(t => t.filtres.map(f => `${f}(around:${rayonDe(depuis) * 1000},${depuis.lat},${depuis.lng});`)).join("");
-            const elements = await overpass(`[out:json][timeout:90];(${filtres});out tags center;`, 100000);
-            const tests = restants.map(t => ({ t, tests: t.filtres.map(filtreVersTest) }));
-            const parType = Object.fromEntries(restants.map(t => [t.id, []]));
+        const restants = TYPES.filter(t => !frais(cleDe(t)));
+        // Overpass seulement, par paquets de 5 types (une grosse requête le sature : erreur 502),
+        // avec une pause entre deux ; chaque paquet est enregistré dès qu'il arrive.
+        // Nominatim n'est pas utilisé ici : trop de requêtes d'affilée et il bloque l'adresse (erreur 503).
+        for (let i = 0; i < restants.length; i += 5) {
+            const paquet = restants.slice(i, i + 5);
+            const filtres = paquet.flatMap(t => t.filtres.map(f => `${f}(around:${rayonDe(depuis) * 1000},${depuis.lat},${depuis.lng});`)).join("");
+            let elements;
+            try { elements = await overpass(`[out:json][timeout:45];(${filtres});out tags center;`, 50000); }
+            catch (e) { console.warn("Préchargement interrompu (on reprendra plus tard)", e.message); return false; }
+            const tests = paquet.map(t => ({ t, tests: t.filtres.map(filtreVersTest) }));
+            const parType = Object.fromEntries(paquet.map(t => [t.id, []]));
             for (const e of elements) {
                 const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon, tags = e.tags || {};
                 if (lat == null || lng == null) continue;
                 for (const { t, tests: ts } of tests) if (ts.some(f => f(tags)))
                     parType[t.id].push({ nom: tags.name || tags.brand || t.nom, lat, lng, adresse: adresseDe(tags), type: t.id, d: distance(depuis, { lat, lng }) });
             }
-            for (const t of restants) {
+            for (const t of paquet) {
                 const liste = ranger(parType[t.id], 5, depuis);
-                if (liste.length) ecrireStock(cleDe(t), liste);
-                if (liste.length >= 3) memoire.set(cleDe(t), liste);
-            }
-            try { localStorage.setItem(cleO, String(Date.now())); } catch { }
-            restants = restants.filter(t => !frais(cleDe(t)));
-        } catch (e) { console.warn("Préchargement Overpass", e); }
-        // 2. le reste, type par type, au rythme de Nominatim ; chaque type est enregistré dès qu'il est trouvé,
-        //    pour ne rien perdre si le site est fermé avant la fin
-        for (const t of restants) {
-            try {
-                const trouves = await parNominatim(t, depuis, { fond: true });
-                const deja = lireStock()[cleDe(t)]?.liste || [];
-                const liste = ranger(deja.concat(trouves), 5, depuis);
-                ecrireStock(cleDe(t), liste, { complet: true });
+                ecrireStock(cleDe(t), liste, { complet: true });   // Overpass a tout vu : même vide, c'est la réponse
                 if (liste.length) memoire.set(cleDe(t), liste);
-            } catch (e) { console.warn("Préchargement", t.id, e); }
+            }
+            await new Promise(ok => setTimeout(ok, 4000));
         }
-        return TYPES.length - restants.length;
-    })().finally(() => { quandFini?.(); });
+        return true;
+    })().finally(() => { prechargements.delete(k); quandFini?.(); });
     prechargements.set(k, travail);
     return travail;
 }
