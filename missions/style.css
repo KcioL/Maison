@@ -1,0 +1,220 @@
+/* Missions */
+
+.vue-missions .muet{ color: var(--text-muted); }
+.vue-missions .petit{ font-size: 0.85rem; }
+.vue-missions .chargement{ animation: apparait-si-lent 0.25s ease-out 0.45s both; }
+.vue-missions .ms-vide{ text-align: center; color: var(--text-muted); padding: 0.8rem 1rem; margin: 0; }
+.vue-missions > .ms-vide, .vue-missions #ms-app > .ms-vide{ background: var(--card-bg); border-radius: 14px; max-width: 900px; margin: 0 auto; }
+.vue-missions .ms-vide a{ color: var(--accent); font-weight: 700; }
+.vue-missions .ms-vide-carte{ max-width: 560px; margin: 0 auto; text-align: center; gap: 0.9rem; align-items: center; }
+.vue-missions .ms-grand{ font-size: 1.3rem; font-weight: 800; }
+.vue-missions .ms-bouton{
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    border: 2px solid var(--line); background: var(--card-bg); color: var(--text-main); text-decoration: none;
+    border-radius: 12px; padding: 0.6rem 1.05rem; min-height: 46px; font: inherit; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+}
+.vue-missions .ms-bouton.principal{ background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vue-missions .ms-bouton.principal:hover{ background: var(--accent-hover); }
+.vue-missions .ms-bouton:hover{ border-color: var(--accent); }
+.vue-missions .ms-bouton:disabled{ opacity: 0.6; cursor: default; }
+.vue-missions .ms-bouton.petit{ min-height: 40px; padding: 0.4rem 0.85rem; font-size: 0.88rem; }
+.vue-missions .ms-bouton.large{ width: 100%; }
+.vue-missions .ms-lien{ background: none; border: none; font: inherit; font-weight: 700; cursor: pointer; padding: 0.4rem; color: var(--accent); }
+.vue-missions .ms-lien.danger{ color: #d1495b; align-self: center; }
+
+/* Scores */
+.vue-missions .ms-scores{ max-width: 900px; margin: 0 auto 0.8rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.7rem; }
+.vue-missions .ms-score{ gap: 0.6rem; padding: 0.8rem 0.95rem; border: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vue-missions .ms-score:hover{ box-shadow: 0 0 0 2px var(--accent); }
+.vue-missions .ms-profil-invite{ font-size: 0.78rem; font-weight: 700; color: var(--accent); }
+.vue-missions .ms-score.moi{ box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.vue-missions .ms-score-haut{ display: flex; align-items: center; gap: 0.7rem; }
+.vue-missions .ms-score-haut > div{ display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.vue-missions .ms-score-haut b small{ font-weight: 600; font-size: 0.78rem; }
+.vue-missions .ms-score-haut b{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vue-missions .ms-avatar{
+    width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; object-fit: cover;
+    background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 1.1rem;
+}
+.vue-missions .ms-avatar.mini{ display: inline-grid; width: 22px; height: 22px; font-size: 0.7rem; vertical-align: -6px; margin-right: 0.1rem; }
+.vue-missions .ms-fiche .ms-avatar.mini{ width: 26px; height: 26px; vertical-align: -8px; }
+.vue-missions .ms-argent{ font-weight: 800; font-size: 1.15rem; color: #2f8a55; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vue-missions .ms-jauge{ height: 8px; border-radius: 999px; background: var(--field-bg); overflow: hidden; }
+.vue-missions .ms-jauge span{ display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #e8a33d); transition: width 0.6s ease; }
+
+/* Onglets */
+.vue-missions .ms-onglets{ max-width: 900px; margin: 0 auto 0.9rem; display: flex; gap: 0.3rem; background: var(--card-bg); padding: 0.3rem; border-radius: 14px; }
+.vue-missions .ms-onglet{
+    flex: 1; text-align: center; padding: 0.6rem 0.3rem; border-radius: 10px; text-decoration: none;
+    color: var(--text-main); font-weight: 800; font-size: 0.92rem; white-space: nowrap;
+}
+.vue-missions .ms-onglet.actif{ background: var(--accent); color: var(--on-accent); }
+
+/* Carte */
+.vue-missions .ms-carte-zone{ position: relative; max-width: 900px; margin: 0 auto 0.8rem; border-radius: 18px; overflow: hidden; background: var(--field-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); }
+.vue-missions .ms-carte{ height: min(52vh, 460px); min-height: 260px; width: 100%; }
+.vue-missions .ms-carte-zone.fiche .ms-carte{ height: min(38vh, 340px); min-height: 220px; }
+.vue-missions .ms-carte-zone.form{ margin: 0; border-radius: 14px; box-shadow: none; }
+.vue-missions .ms-carte-zone.form .ms-carte{ height: 240px; min-height: 0; }
+.vue-missions .ms-carte-btn{
+    position: absolute; top: 10px; left: 10px; z-index: 500; border: none; border-radius: 999px; padding: 0.45rem 0.8rem;
+    background: var(--card-bg); color: var(--text-main); font: inherit; font-weight: 800; font-size: 0.85rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.vue-missions .leaflet-container{ font: inherit; background: var(--field-bg); }
+[data-theme="sombre"] .vue-missions .leaflet-tile-pane{ filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88); }
+.ms-epingle-boite{ background: none; border: none; }
+.ms-epingle{
+    width: 40px; height: 40px; margin: 0 auto; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: #fff; border: 3px solid var(--accent, #e07a5f); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); display: grid; place-items: center;
+}
+.ms-epingle span{ transform: rotate(45deg); font-size: 1.2rem; line-height: 1; }
+.ms-epingle.maison{ border-color: #4a7c9b; }
+.ms-epingle.pour-moi{ border-color: #d6457a; animation: ms-pulse 1.8s ease-in-out infinite; }
+.ms-epingle.autre{ opacity: 0.6; transform: rotate(-45deg) scale(0.8); }
+@keyframes ms-pulse{ 50%{ box-shadow: 0 0 0 8px rgba(214, 69, 122, 0.18), 0 3px 8px rgba(0, 0, 0, 0.3); } }
+.ms-popup .leaflet-popup-content-wrapper{ border-radius: 14px; background: var(--card-bg, #fff); color: var(--text-main, #222); }
+.ms-popup .leaflet-popup-tip{ background: var(--card-bg, #fff); }
+.ms-popup .leaflet-popup-content{ margin: 0.75rem 0.9rem; font-size: 0.9rem; line-height: 1.35; }
+.ms-popup-mission{ display: flex; flex-direction: column; gap: 0.25rem; }
+.ms-popup-mission em{ font-size: 0.85rem; }
+.ms-popup-mission a{ font-weight: 800; color: var(--accent, #e07a5f); margin-top: 0.2rem; }
+.ms-popup .muet{ color: var(--text-muted, #777); font-size: 0.82rem; }
+
+/* Listes de missions */
+.vue-missions .ms-actions{ max-width: 900px; margin: 0 auto 0.9rem; display: flex; justify-content: center; }
+.vue-missions .ms-actions .ms-bouton{ min-width: min(100%, 300px); }
+.vue-missions .ms-section{ max-width: 900px; margin: 0 auto 1rem; gap: 0.6rem; }
+.vue-missions .ms-section > p{ margin: 0; }
+.vue-missions .ms-titre-section{ margin: 0; font-size: 1.08rem; font-weight: 800; display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.vue-missions .ms-missions{ display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.7rem; }
+.vue-missions .ms-mission{
+    display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 0.85rem; text-decoration: none; color: inherit;
+    background: var(--field-bg); border-radius: 14px; border-left: 5px solid #d6457a;
+}
+.vue-missions .ms-mission:hover{ box-shadow: 0 0 0 2px var(--accent), 0 10px 26px rgba(0, 0, 0, 0.1); }
+.vue-missions .ms-mission.faite{ border-left-color: #3f9a62; opacity: 0.85; }
+.vue-missions .ms-mission-emoji{ width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--card-bg); display: grid; place-items: center; font-size: 1.4rem; }
+.vue-missions .ms-mission-txt{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.12rem; }
+.vue-missions .ms-mission-txt b{ font-size: 1rem; overflow-wrap: anywhere; }
+.vue-missions .ms-mission-qui{ font-size: 0.85rem; font-weight: 700; color: #c2416f; margin: 0; }
+.vue-missions .ms-mission.faite .ms-mission-qui{ color: #2f8a55; }
+.vue-missions .ms-mission-msg{ font-size: 0.88rem; color: var(--text-muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vue-missions .ms-mission-gain{ font-weight: 800; color: #2f8a55; white-space: nowrap; font-size: 0.92rem; }
+
+/* Fiche d'une mission */
+.vue-missions .ms-retour{
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 12px; margin-bottom: 0.7rem;
+    background: var(--card-bg); color: var(--text-main); text-decoration: none; font-weight: 800;
+}
+.vue-missions .ms-fiche{ max-width: 760px; margin: 0 auto 2rem; }
+.vue-missions .ms-fiche-carte{ gap: 0.6rem; }
+.vue-missions .ms-etiquette{ align-self: flex-start; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.2rem 0.6rem; border-radius: 6px; background: #d6457a; color: #fff; }
+.vue-missions .ms-etiquette.faite{ background: #3f9a62; }
+.vue-missions .ms-fiche-titre{ margin: 0; font-size: 1.45rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.vue-missions .ms-fiche-msg{ margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--hover-bg); font-style: italic; overflow-wrap: anywhere; white-space: pre-line; }
+.vue-missions .ms-lieu{ display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--field-bg); }
+.vue-missions .ms-lieu b{ overflow-wrap: anywhere; }
+.vue-missions .ms-gain{ margin: 0; }
+.vue-missions .ms-gain b{ color: #2f8a55; }
+.vue-missions .ms-fiche-actions{ display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.vue-missions .ms-fiche-actions .ms-bouton{ flex: 1 1 180px; }
+
+/* Formulaire */
+.vue-missions .ms-form-mission{ max-width: 760px; margin: 0 auto 2rem; gap: 0.9rem; }
+.vue-missions .ms-form-mission textarea{
+    width: 100%; padding: 0.75rem 0.9rem; border: 2px solid var(--line); border-radius: 12px;
+    background: var(--field-bg); color: var(--text-main); font: inherit; font-size: 0.95rem; resize: vertical;
+}
+.vue-missions .ms-form-mission textarea:focus{ outline: none; border-color: var(--accent); }
+.vue-missions .ms-puces{ display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.vue-missions .ms-puce{
+    min-height: 38px; padding: 0.35rem 0.8rem; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid var(--line); background: var(--card-bg); color: var(--text-main); font: inherit; font-weight: 700; font-size: 0.86rem;
+}
+.vue-missions .ms-puce.petite{ min-height: 34px; font-size: 0.8rem; padding: 0.25rem 0.7rem; }
+.vue-missions .ms-puce.actif{ background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vue-missions .ms-recompense-libre{ width: 6.5rem; text-align: center; font-weight: 800; }
+.vue-missions .ms-lieu-choisi:empty{ display: none; }
+.vue-missions .ms-lieu-choisi{ display: flex; flex-direction: column; gap: 0.5rem; }
+.vue-missions .ms-lieu-choisi p{ margin: 0; }
+
+/* Boutique */
+.vue-missions .ms-boutique{ display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.7rem; }
+.vue-missions .ms-article{ display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.35rem; padding: 0.9rem 0.7rem; font: inherit; color: inherit; background: var(--field-bg); border-radius: 14px; }
+.vue-missions button.ms-article{ border: none; cursor: pointer; }
+.vue-missions button.ms-article:hover{ box-shadow: 0 0 0 2px var(--accent); }
+.vue-missions .ms-article b{ overflow-wrap: anywhere; }
+.vue-missions .ms-article .ms-bouton{ width: 100%; margin-top: 0.2rem; }
+.vue-missions .ms-article-emoji{ font-size: 2rem; line-height: 1.1; }
+.vue-missions .ms-prix{ font-weight: 800; color: #2f8a55; }
+.vue-missions .ms-bons{ display: flex; flex-direction: column; gap: 0.5rem; }
+.vue-missions .ms-bon{ display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.85rem; border: 2px dashed var(--line); border-radius: 14px; background: var(--field-bg); }
+.vue-missions .ms-bon.a-offrir{ border-color: #d6457a; }
+.vue-missions .ms-bon-emoji{ font-size: 1.6rem; }
+.vue-missions .ms-bon-txt{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vue-missions .ms-historique{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+
+/* Maison */
+.vue-missions .ms-bloc{ max-width: 760px; margin: 0 auto 1rem; gap: 0.7rem; }
+.ms-maison-form{ display: flex; flex-direction: column; gap: 0.6rem; }
+.ms-maison-form .ms-ligne{ display: flex; gap: 0.5rem; }
+.ms-maison-form input{
+    flex: 1; min-width: 0; padding: 0.7rem 0.9rem; border: 2px solid var(--line); border-radius: 12px;
+    background: var(--field-bg); color: var(--text-main); font: inherit; font-size: 1rem;
+}
+.ms-maison-form input:focus{ outline: none; border-color: var(--accent); }
+.ms-maison-form .ms-bouton, .feuille .ms-bouton{
+    display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--line); background: var(--card-bg); color: var(--text-main);
+    border-radius: 12px; padding: 0.55rem 1rem; min-height: 46px; font: inherit; font-weight: 700; cursor: pointer;
+}
+.ms-maison-form .ms-bouton.principal, .feuille .ms-bouton.principal{ background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.ms-resultats{ display: flex; flex-direction: column; gap: 0.35rem; }
+.ms-resultats p{ margin: 0; }
+.ms-resultat{
+    text-align: left; border: 1.5px solid var(--line); background: var(--card-bg); color: var(--text-main);
+    border-radius: 10px; padding: 0.6rem 0.75rem; font: inherit; font-size: 0.88rem; cursor: pointer;
+}
+.ms-resultat:hover{ border-color: var(--accent); }
+
+/* Fiche « récompense » */
+.feuille .ms-form{ display: flex; flex-direction: column; gap: 0.9rem; }
+.feuille .ms-form p{ margin: 0; color: var(--text-muted); font-size: 0.85rem; }
+.feuille .ms-emojis{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; }
+.feuille .ms-emoji{ aspect-ratio: 1; border: 2px solid transparent; border-radius: 12px; background: var(--field-bg); font-size: 1.4rem; cursor: pointer; }
+.feuille .ms-emoji.actif{ border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card-bg)); }
+
+/* Mission réussie */
+.ms-reussite{
+    position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45);
+    animation: ms-fondu 2.6s ease both; cursor: pointer;
+}
+.ms-reussite > div{
+    text-align: center; padding: 1.4rem 2rem; border-radius: 20px; background: var(--card-bg, #fff); color: var(--text-main, #222);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); animation: ms-saute 0.5s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.ms-reussite-titre{ margin: 0; font-size: 1.7rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #e8a33d; }
+.ms-reussite-gain{ margin: 0.2rem 0 0; font-size: 1.5rem; font-weight: 800; color: #2f8a55; }
+.ms-reussite-niveau{ margin: 0.4rem 0 0; font-weight: 800; color: #c2416f; }
+@keyframes ms-fondu{ 0%{ opacity: 0; } 10%, 85%{ opacity: 1; } 100%{ opacity: 0; } }
+@keyframes ms-saute{ from{ transform: scale(0.6); opacity: 0; } to{ transform: scale(1); opacity: 1; } }
+
+@media (max-width: 520px) {
+    .vue-missions .ms-scores{ grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .vue-missions .ms-score{ padding: 0.65rem 0.7rem; }
+    .vue-missions .ms-score-haut{ flex-wrap: wrap; gap: 0.4rem 0.55rem; }
+    .vue-missions .ms-avatar{ width: 32px; height: 32px; font-size: 0.95rem; }
+    .vue-missions .ms-argent{ font-size: 1rem; width: 100%; }
+    .vue-missions .ms-scores .ms-score:only-child{ grid-column: 1 / -1; }
+    .vue-missions .ms-missions{ grid-template-columns: 1fr; }
+    .vue-missions .ms-boutique{ grid-template-columns: 1fr 1fr; }
+    .vue-missions .ms-onglet{ font-size: 0.85rem; }
+}
+.vue-missions .ms-section .ms-actions{ margin: 0; }
+
+/* Profil */
+.feuille .ms-profil-photo{ display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.feuille .ms-profil-apercu{ width: 104px; height: 104px; flex: none; border-radius: 50%; overflow: hidden; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 2.6rem; font-weight: 800; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+.feuille .ms-profil-apercu img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+.feuille .ms-profil-boutons{ display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 160px; }
+.feuille .ms-profil-boutons label.ms-bouton{ cursor: pointer; }
+.feuille .ms-profil-boutons .ms-bouton[hidden]{ display: none; }

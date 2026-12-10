@@ -119,5 +119,16 @@ export const APPS = [
         dossier: "meubles",
         style: "maison",
         color: "#8a6f5a"
+    },
+    {
+        id: "missions",
+        name: "Missions",
+        short: "Missions",
+        icon: "🗺️",
+        logo: "commun/logos/missions-192.png",
+        desc: "Des missions de tous les jours sur la vraie carte : le point va tout seul au magasin le plus proche, et l'argent gagné s'échange contre de vraies récompenses.",
+        dossier: "missions",
+        style: "maison",
+        color: "#d6457a"
     }
 ];

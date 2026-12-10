@@ -17,9 +17,10 @@ const CONTENU = {
     foyers: [["donnees"]],
     vehicules: [["donnees"], ["entretiens"], ["historique"]],
     menus: [["repas"]],
-    meubles: [["articles", [["photos"]]]]
+    meubles: [["articles", [["photos"]]]],
+    missions: [["liste"], ["joueurs"], ["profils"], ["boutique"], ["bons"], ["reglages"]]
 };
-const NOMS = { listes: "liste", stocks: "stock", carnets: "carnet de recettes", programmes: "programme de muscu", abonnements: "liste d'abonnements", foyers: "foyer", vehicules: "véhicule", menus: "menus", meubles: "liste de meubles" };
+const NOMS = { listes: "liste", stocks: "stock", carnets: "carnet de recettes", programmes: "programme de muscu", abonnements: "liste d'abonnements", foyers: "foyer", vehicules: "véhicule", menus: "menus", meubles: "liste de meubles", missions: "groupe de missions" };
 
 // Supprime une collection entière
 async function viderCollection(ref, sous = []) {
