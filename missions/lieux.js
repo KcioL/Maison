@@ -68,8 +68,15 @@ export const TYPES = [
       filtres: ['nwr["amenity"="recycling"]["recycling_type"="centre"]', 'nwr["amenity"="recycling"]["recycling:glass_bottles"="yes"]'], recompense: 150 }
 ];
 // mot utilisé par la recherche de secours (Nominatim)
-const MOTS_RECHERCHE = {"courses": "supermarché", "pain": "boulangerie", "patisserie": "pâtisserie", "cafe": "café", "pharmacie": "pharmacie", "pressing": "pressing", "laverie": "laverie", "poste": "bureau de poste", "essence": "station-service", "fleurs": "fleuriste", "boucherie": "boucherie", "fromage": "fromagerie", "primeur": "primeur", "alcool": "caviste", "tabac": "bureau de tabac", "banque": "distributeur de billets", "pizza": "pizzeria", "kebab": "kebab", "burger": "fast food", "sushi": "restaurant japonais", "restaurant": "restaurant", "glace": "glacier", "bricolage": "magasin de bricolage", "animaux": "animalerie", "veto": "vétérinaire", "medecin": "médecin", "coiffeur": "coiffeur", "livres": "librairie", "sport": "salle de sport", "parc": "parc", "marche": "marché", "dechetterie": "déchetterie"};
+const MOTS_RECHERCHE = {"courses": "supermarché", "pain": "boulangerie", "patisserie": "pâtisserie", "cafe": "café", "pharmacie": "pharmacie", "pressing": "pressing", "laverie": "laverie", "poste": "bureau de poste", "essence": "station-service", "fleurs": "fleuriste", "boucherie": "boucherie", "fromage": "fromagerie", "primeur": "primeur", "alcool": "caviste", "tabac": "bureau de tabac", "banque": "distributeur de billets", "restaurant": "restaurant", "glace": "glacier", "bricolage": "magasin de bricolage", "animaux": "animalerie", "veto": "vétérinaire", "medecin": "médecin", "coiffeur": "coiffeur", "livres": "librairie", "sport": "salle de sport", "parc": "parc", "marche": "marché", "dechetterie": "déchetterie"};
 
+// mot-clé spécial de Nominatim, entre crochets : tous les lieux de ce type, quel que soit leur nom
+const CLES_NOMINATIM = {"courses": "supermarket", "pain": "bakery", "patisserie": "pastry shop", "cafe": "cafe", "pharmacie": "pharmacy", "pressing": "dry cleaning", "laverie": "laundry", "poste": "post office", "essence": "fuel", "fleurs": "florist", "boucherie": "butcher", "fromage": "cheese shop", "primeur": "greengrocer", "alcool": "wine shop", "tabac": "tobacco shop", "banque": "atm", "pizza": "pizzeria", "kebab": "fast food", "burger": "fast food", "sushi": "restaurant", "restaurant": "restaurant", "glace": "ice cream", "bricolage": "doityourself", "animaux": "pet shop", "veto": "veterinary", "medecin": "doctors", "coiffeur": "hairdresser", "livres": "bookshop", "sport": "fitness centre", "parc": "park", "marche": "marketplace", "dechetterie": "recycling centre"};
+
+// « Salle de sport » -> « salles de sport », « Bureau de poste » -> « bureaux de poste »
+export function pluriel(nom) {
+    return String(nom).toLowerCase().replace(/^([^ \-/]+)/, (m) => /[sxz]$/.test(m) ? m : /eau$/.test(m) ? m + "x" : m + "s");
+}
 export const typeParId = (id) => TYPES.find(t => t.id === id) || null;
 
 const simple = (s) => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9œ]+/g, " ") + " ";
@@ -99,10 +106,10 @@ export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10
 const OVERPASS = ["https://overpass-api.de/api/interpreter"];
 const memoire = new Map();
 
-async function overpass(requete) {
+async function overpass(requete, delai = 12000) {
     let derniere;
     for (const url of OVERPASS) {
-        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), 12000);
+        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), delai);
         try {
             const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: arret.signal });
             if (!r.ok) throw new Error("Overpass " + r.status);
@@ -115,47 +122,81 @@ async function overpass(requete) {
     throw derniere;
 }
 
+// Nominatim demande une requête par seconde au plus : toutes passent par cette file.
+// Ce que l'on attend à l'écran passe devant le préchargement en arrière-plan.
+const fileNominatim = [];
+let fileOccupee = false;
+function nominatim(url, { fond = false } = {}) {
+    return new Promise((ok, ko) => {
+        const tache = { url, ok, ko, fond };
+        if (fond) fileNominatim.push(tache);
+        else fileNominatim.splice(fileNominatim.findIndex(t => t.fond) >>> 0, 0, tache);
+        if (!fileOccupee) avancer();
+    });
+}
+async function avancer() {
+    const tache = fileNominatim.shift();
+    if (!tache) { fileOccupee = false; return; }
+    fileOccupee = true;
+    fetch(tache.url).then(tache.ok, tache.ko);
+    setTimeout(avancer, 1100);
+}
+
 const adresseDe = (tags) => [[tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" "), tags["addr:city"]].filter(Boolean).join(", ");
 
 // les lieux de ce type les plus proches de « depuis » ({ lat, lng }), du plus proche au plus loin
 // résultats gardés une semaine sur l'appareil : la deuxième fois, c'est instantané
-const CLE_STOCKAGE = "missions-lieux";
+const CLE_STOCKAGE = "missions-lieux-2";
 const SEMAINE = 7 * 24 * 3600 * 1000;
 function lireStock() { try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch { return {}; } }
-function ecrireStock(cle, liste) {
+function ecrireStock(cle, liste, { complet = false } = {}) {
     try {
         const stock = lireStock(), maintenant = Date.now();
         for (const k of Object.keys(stock)) if (maintenant - stock[k].le > SEMAINE) delete stock[k];
-        stock[cle] = { le: maintenant, liste };
+        stock[cle] = { le: maintenant, liste, ...(complet ? { complet: true } : {}) };
         localStorage.setItem(CLE_STOCKAGE, JSON.stringify(stock));
     } catch { }
 }
 
+// rayon de recherche autour de la maison, en km (réglé par le curseur)
+export const RAYON_DEFAUT = 8;
+const rayonDe = (depuis) => Math.max(1, Math.min(100, Math.round(depuis.rayon || RAYON_DEFAUT)));
+const cleLieux = (typeId, depuis) => `${typeId}|${depuis.lat.toFixed(4)}|${depuis.lng.toFixed(4)}|${rayonDe(depuis)}`;
+
 export async function chercherProches(type, depuis, nombre = 5) {
-    const cle = `${type.id}|${depuis.lat.toFixed(4)}|${depuis.lng.toFixed(4)}`;
+    const cle = cleLieux(type.id, depuis);
     if (memoire.has(cle)) return memoire.get(cle);
     const garde = lireStock()[cle];
-    if (garde && Date.now() - garde.le < SEMAINE && garde.liste.length) { memoire.set(cle, garde.liste); return garde.liste; }
-    // Nominatim d'abord (répond en 1 s), Overpass seulement s'il ne trouve rien
-    let liste = [];
-    try { liste = await parNominatim(type, depuis); } catch (e) { console.warn("Nominatim", e); }
-    if (!liste.length) {
-        try { liste = await parOverpass(type, depuis); }
-        catch (e) { if (!liste.length) throw e; }
-    }
-    // un même magasin peut être noté deux fois (point et bâtiment)
-    const vus = new Set();
-    liste = liste.sort((a, b) => a.d - b.d)
-        .filter(l => { const k = `${l.nom}|${Math.round(l.lat * 2000)}|${Math.round(l.lng * 2000)}`; if (vus.has(k)) return false; vus.add(k); return true; })
-        .slice(0, nombre);
+    if (garde && Date.now() - garde.le < SEMAINE && (garde.liste.length >= Math.min(3, nombre) || (garde.complet && garde.liste.length))) { memoire.set(cle, garde.liste); return garde.liste; }
+    // les deux services en même temps : Nominatim répond vite, Overpass est complet mais souvent lent
+    const parO = parOverpass(type, depuis).catch(e => { console.warn("Overpass", e); return null; });
+    let liste = await parNominatim(type, depuis).catch(e => { console.warn("Nominatim", e); return []; });
+    // assez de résultats : on attend Overpass 4 s au plus ; sinon jusqu'au bout
+    const o = liste.length >= nombre ? await Promise.race([parO, new Promise(ok => setTimeout(() => ok(null), 4000))]) : await parO;
+    if (o) liste = liste.concat(o);
+    if (!liste.length && !o) throw new Error("Recherche des lieux impossible");
+    liste = ranger(liste, nombre, depuis);
     memoire.set(cle, liste);
     if (liste.length) ecrireStock(cle, liste);
+    // Overpass arrivé après coup : la prochaine fois, la liste sera complète
+    if (!o) parO.then(r => { if (r?.length) ecrireStock(cle, ranger(liste.concat(r), nombre, depuis)); });
     return liste;
 }
 
-// une seule requête, assez large pour la campagne
+// du plus proche au plus loin, sans doublons (un même magasin peut être noté comme point et comme bâtiment)
+function ranger(liste, nombre, depuis) {
+    const garde = [], max = rayonDe(depuis) * 1000;
+    for (const l of liste.sort((a, b) => a.d - b.d)) {
+        if (l.d > max) break;                       // hors du rayon choisi
+        if (garde.some(g => distance(g, l) < 40 || (g.nom === l.nom && distance(g, l) < 150))) continue;
+        garde.push(l);
+    }
+    return garde.slice(0, nombre);
+}
+
+// une seule requête, dans le rayon choisi
 async function parOverpass(type, depuis) {
-    for (const rayon of [8000, 25000]) {
+    for (const rayon of [rayonDe(depuis) * 1000]) {
         const q = `[out:json][timeout:25];(${type.filtres.map(f => `${f}(around:${rayon},${depuis.lat},${depuis.lng});`).join("")});out tags center 80;`;
         const liste = (await overpass(q)).map(e => {
             const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
@@ -170,34 +211,36 @@ async function parOverpass(type, depuis) {
 
 // recherche « boulangerie » dans un carré autour de la maison (les rues « de la Boulangerie » sont écartées)
 const PAS_UN_LIEU = ["highway", "place", "boundary", "landuse", "natural", "waterway", "railway", "route"];
-async function parNominatim(type, depuis) {
-    const mot = MOTS_RECHERCHE[type.id] || type.nom;
-    for (const km of [6, 20]) {
+async function parNominatim(type, depuis, { fond = false } = {}) {
+    const requetes = [CLES_NOMINATIM[type.id] && `[${CLES_NOMINATIM[type.id]}]`, MOTS_RECHERCHE[type.id] || type.nom].filter(Boolean);
+    let tout = [];
+    for (const km of [rayonDe(depuis)]) {
         const dLat = km / 111, dLng = km / (111 * Math.cos(depuis.lat * Math.PI / 180));
         const boite = [depuis.lng - dLng, depuis.lat + dLat, depuis.lng + dLng, depuis.lat - dLat].map(v => v.toFixed(5)).join(",");
-        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&accept-language=fr&bounded=1&viewbox=${boite}&q=${encodeURIComponent(mot)}`);
-        if (!r.ok) throw new Error("Nominatim " + r.status);
-        const liste = (await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category)).map(x => {
-            const a = x.address || {}, lat = +x.lat, lng = +x.lon;
-            const rue = [a.house_number, a.road].filter(Boolean).join(" ");
-            return { nom: x.name || type.nom, lat, lng, adresse: [rue, a.city || a.town || a.village].filter(Boolean).join(", "), type: type.id, d: distance(depuis, { lat, lng }) };
-        });
-        if (liste.length) return liste;
-        await new Promise(ok => setTimeout(ok, 1100));   // Nominatim : une requête par seconde
+        for (const [i, q] of requetes.entries()) {
+            const r = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=50&accept-language=fr&bounded=1&viewbox=${boite}&q=${encodeURIComponent(q)}`, { fond });
+            if (!r.ok) throw new Error("Nominatim " + r.status);
+            tout = tout.concat((await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category)).map(x => {
+                const a = x.address || {}, lat = +x.lat, lng = +x.lon;
+                const rue = [a.house_number, a.road].filter(Boolean).join(" ");
+                return { nom: x.name || type.nom, lat, lng, adresse: [rue, a.city || a.town || a.village].filter(Boolean).join(", "), type: type.id, d: distance(depuis, { lat, lng }) };
+            }));
+        }
+        if (tout.length >= 3) return tout;
     }
-    return [];
+    return tout;
 }
 
 // adresse -> positions possibles (Nominatim)
 export async function chercherAdresse(texte) {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&q=${encodeURIComponent(texte)}`);
+    const r = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&q=${encodeURIComponent(texte)}`);
     if (!r.ok) throw new Error("Nominatim " + r.status);
     return (await r.json()).map(x => ({ lat: +x.lat, lng: +x.lon, adresse: x.display_name }));
 }
 // position -> adresse lisible
 export async function adresseDuPoint(lat, lng) {
     try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=fr&lat=${lat}&lon=${lng}`);
+        const r = await nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=fr&lat=${lat}&lon=${lng}`);
         const d = await r.json();
         const a = d.address || {};
         const rue = [a.house_number, a.road].filter(Boolean).join(" ");
@@ -214,4 +257,61 @@ export function liensItineraire(l) {
     ];
     if (estIOS()) liens.push({ nom: "Plans", emoji: "🍎", url: `https://maps.apple.com/?daddr=${l.lat},${l.lng}&dirflg=d` });
     return liens;
+}
+
+// Préchargement en arrière-plan : tous les types de lieux autour de la maison, gardés une semaine.
+// Une seule grosse requête Overpass pour tout ; Nominatim complète les types qui manquent.
+const filtreVersTest = (f) => {
+    const conditions = [...f.matchAll(/\["([^"]+)"(?:(=|~)"([^"]*)")?\]/g)].map(([, k, op, v]) =>
+        (tags) => op === "=" ? tags[k] === v : op === "~" ? new RegExp(v).test(tags[k] || "") : tags[k] != null);
+    return (tags) => conditions.every(c => c(tags));
+};
+// déjà cherché cette semaine (même s'il y avait peu de résultats) : pas besoin de recommencer
+const frais = (cle) => { const g = lireStock()[cle]; return !!g && Date.now() - g.le < SEMAINE && (g.liste.length >= 3 || g.complet); };
+const prechargements = new Map();
+
+export function prechargerTout(depuis, { quandFini } = {}) {
+    const k = `${depuis.lat.toFixed(4)},${depuis.lng.toFixed(4)},${rayonDe(depuis)}`;
+    if (prechargements.has(k)) return prechargements.get(k);
+    const travail = (async () => {
+        const cleDe = (t) => cleLieux(t.id, depuis);
+        let restants = TYPES.filter(t => !frais(cleDe(t)));
+        if (!restants.length) return 0;
+        // 1. tout d'un coup avec Overpass, dans le rayon choisi, si ce n'est pas déjà fait cette semaine
+        const cleO = `missions-overpass|${k}`;
+        let dejaO = 0; try { dejaO = +localStorage.getItem(cleO) || 0; } catch { }
+        if (Date.now() - dejaO > SEMAINE) try {
+            const filtres = restants.flatMap(t => t.filtres.map(f => `${f}(around:${rayonDe(depuis) * 1000},${depuis.lat},${depuis.lng});`)).join("");
+            const elements = await overpass(`[out:json][timeout:90];(${filtres});out tags center;`, 100000);
+            const tests = restants.map(t => ({ t, tests: t.filtres.map(filtreVersTest) }));
+            const parType = Object.fromEntries(restants.map(t => [t.id, []]));
+            for (const e of elements) {
+                const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon, tags = e.tags || {};
+                if (lat == null || lng == null) continue;
+                for (const { t, tests: ts } of tests) if (ts.some(f => f(tags)))
+                    parType[t.id].push({ nom: tags.name || tags.brand || t.nom, lat, lng, adresse: adresseDe(tags), type: t.id, d: distance(depuis, { lat, lng }) });
+            }
+            for (const t of restants) {
+                const liste = ranger(parType[t.id], 5, depuis);
+                if (liste.length) ecrireStock(cleDe(t), liste);
+                if (liste.length >= 3) memoire.set(cleDe(t), liste);
+            }
+            try { localStorage.setItem(cleO, String(Date.now())); } catch { }
+            restants = restants.filter(t => !frais(cleDe(t)));
+        } catch (e) { console.warn("Préchargement Overpass", e); }
+        // 2. le reste, type par type, au rythme de Nominatim ; chaque type est enregistré dès qu'il est trouvé,
+        //    pour ne rien perdre si le site est fermé avant la fin
+        for (const t of restants) {
+            try {
+                const trouves = await parNominatim(t, depuis, { fond: true });
+                const deja = lireStock()[cleDe(t)]?.liste || [];
+                const liste = ranger(deja.concat(trouves), 5, depuis);
+                ecrireStock(cleDe(t), liste, { complet: true });
+                if (liste.length) memoire.set(cleDe(t), liste);
+            } catch (e) { console.warn("Préchargement", t.id, e); }
+        }
+        return TYPES.length - restants.length;
+    })().finally(() => { quandFini?.(); });
+    prechargements.set(k, travail);
+    return travail;
 }

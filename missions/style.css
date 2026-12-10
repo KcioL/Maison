@@ -280,3 +280,10 @@
 .vue-missions .ms-lieu-txt b{ overflow-wrap: anywhere; }
 .vue-missions .ms-lieu-go{ flex: none; font: 700 0.78rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: #ff4fa3; border-radius: 6px; padding: 0.45rem 0.55rem; }
 .vue-missions .ms-nouvelle{ align-self: flex-start; font: 700 0.66rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; background: #ff4fa3; color: #fff; padding: 0.22rem 0.45rem; border-radius: 4px; margin-bottom: 0.1rem; }
+
+/* Rayon de recherche */
+.vue-missions .ms-rayon-zone{ max-width: 900px; margin: -0.3rem auto 0.9rem; background: var(--card-bg); border-radius: 14px; padding: 0.6rem 0.9rem; }
+.vue-missions .ms-rayon{ display: flex; align-items: center; gap: 0.4rem 0.8rem; flex-wrap: wrap; }
+.vue-missions .ms-rayon label{ font-weight: 700; font-size: 0.88rem; flex: 1 1 100%; }
+.vue-missions .ms-rayon input{ flex: 1; min-width: 0; accent-color: #ff4fa3; height: 28px; }
+.vue-missions .ms-rayon-val{ min-width: 4.2rem; text-align: right; font: 700 1.05rem/1 "Oswald", "Inter", sans-serif; color: #ff4fa3; }

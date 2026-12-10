@@ -7,6 +7,7 @@ import {
     collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch, query, orderBy, increment
 } from "../commun/firestore.js";
 import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, liensItineraire } from "./lieux.js";
+import { pluriel, RAYON_DEFAUT, prechargerTout } from "./lieux.js";
 import { creerCarte, epingle } from "./carte.js";
 import { vuAvant, surNouveautes } from "../commun/nouveautes.js";
 
@@ -108,7 +109,7 @@ function carteMission(m, { court = false } = {}) {
     const pourMoi = m.pour === compte.uid;
     const t = typeParId(typeMission(m));
     const d = m.lieu && S.maison ? texteDistance(distance(S.maison, m.lieu)) : "";
-    const ou = t ? `📍 ${esc(t.nom)}s les plus proches · au choix` : m.lieu ? `📍 ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""}` : "";
+    const ou = t ? `📍 ${esc(pluriel(t.nom))} les plus proches · au choix` : m.lieu ? `📍 ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""}` : "";
     return `<a class="ms-mission ${m.statut}" href="${outils.lien(`m/${m.id}`)}">
         <span class="ms-mission-emoji" aria-hidden="true">${emojiDe(m)}</span>
         <span class="ms-mission-txt">
@@ -132,6 +133,7 @@ function pageCarte() {
     const pourMoi = S.missions.filter(m => m.statut === "active" && m.pour === compte.uid);
     return `<div class="ms-carte-zone"><div id="ms-carte-place"></div>
             <button type="button" class="ms-carte-btn" data-action="maison" title="Changer l'adresse de la maison">🏠 Maison</button></div>
+        <div class="ms-rayon-zone">${curseurRayon()}</div>
         <div class="ms-actions"><a class="ms-bouton principal" href="${outils.lien("nouvelle")}">+ Nouvelle mission</a></div>
         <section class="widget ms-section">
             <h2 class="ms-titre-section">Tes missions <span class="muet">${pourMoi.length || ""}</span></h2>
@@ -226,11 +228,27 @@ function rendreMission(entete) {
 // Lieux d'une mission : les 5 commerces du bon type les plus proches de la maison ;
 // c'est celui qui fait la mission qui choisit où aller. Un point placé à la main reste seul.
 const proches = {};
+const rayon = () => S.maison?.rayon || RAYON_DEFAUT;
+// curseur du rayon de recherche (gardé avec l'adresse de la maison, pour vous deux)
+const curseurRayon = () => `<div class="ms-rayon">
+    <label for="ms-rayon">📏 Chercher les lieux à moins de</label>
+    <input type="range" id="ms-rayon" min="2" max="50" step="1" value="${rayon()}">
+    <b class="ms-rayon-val">${rayon()} km</b></div>`;
+async function changerRayon(km) {
+    if (!S.maison || km === rayon()) return;
+    S.maison = { ...S.maison, rayon: km };
+    if (S.carte) S.carte.cle = "";
+    if (S.vue === "nouvelle" && S.form) chercherLieu(); else rendre();
+    // les autres types de lieux se cherchent en arrière-plan pour ce nouveau rayon
+    setTimeout(() => { if (S.maison?.rayon === km) prechargerTout(S.maison); }, 3000);
+    try { await setDoc(refMaison(), { rayon: km, modifieLe: Date.now(), modifiePar: compte.uid }, { merge: true }); }
+    catch (e) { console.error(e); toast("Le rayon n'a pas pu être enregistré. Réessaie."); }
+}
 const typeMission = (m) => m.lieu ? m.lieu.type : deviner(m.titre)?.id || null;
 function prochesDe(typeId) {
     const t = typeParId(typeId);
     if (!t || !S.maison) return null;
-    const k = `${typeId}|${S.maison.lat},${S.maison.lng}`;
+    const k = `${typeId}|${S.maison.lat},${S.maison.lng}|${rayon()}`;
     if (proches[k]) return proches[k];
     const e = proches[k] = { etat: "recherche", liste: [] };
     chercherProches(t, S.maison, 5)
@@ -248,7 +266,7 @@ const attenteLieux = (m) => m.statut === "active" && prochesDe(typeMission(m))?.
 function listeLieux(m, lieux) {
     if (m.statut !== "active") return m.lieu ? `<p class="muet petit">📍 ${esc(m.lieu.nom)}</p>` : "";
     const t = typeParId(typeMission(m)), p = prochesDe(typeMission(m));
-    if (p?.etat === "recherche" && !lieux.length) return `<p class="muet petit">Recherche des ${esc(t.nom.toLowerCase())}s les plus proches…</p>`;
+    if (p?.etat === "recherche" && !lieux.length) return `<p class="muet petit">Recherche des ${esc(pluriel(t.nom))} les plus proches…</p>`;
     if (p?.etat === "erreur" && !lieux.length) return `<p class="muet petit">⚠️ La recherche des lieux n'a pas marché. <button type="button" class="ms-lien" data-action="relancer-lieux">Réessayer</button></p>`;
     if (!lieux.length) return t ? `<p class="muet petit">Aucun lieu de ce type trouvé près de la maison.</p>` : "";
     return `<div class="ms-lieux">
@@ -260,7 +278,7 @@ function listeLieux(m, lieux) {
     </div>`;
 }
 function relancerLieux(m) {
-    const k = `${typeMission(m)}|${S.maison?.lat},${S.maison?.lng}`;
+    const k = `${typeMission(m)}|${S.maison?.lat},${S.maison?.lng}|${rayon()}`;
     delete proches[k]; rendre();
 }
 
@@ -300,6 +318,7 @@ function rendreNouvelle(entete) {
                 <option value="carte" ${f.choixType === "carte" ? "selected" : ""}>📍 Choisir sur la carte</option>
                 <option value="aucun" ${f.choixType === "aucun" ? "selected" : ""}>🚫 Pas de lieu</option>
             </select></label>
+            ${S.maison ? curseurRayon() : ""}
             <div class="ms-lieu-choisi" id="ms-lieu-choisi"></div>
             <div class="ms-carte-zone form" id="ms-carte-form" hidden><div id="ms-carte-place"></div></div>
             <div class="champ"><span>Récompense</span>
@@ -320,12 +339,12 @@ function majLieuFormulaire() {
     else if (!S.maison) html = `<p class="muet petit">Indique d'abord l'adresse de la maison dans l'onglet Carte.</p>`;
     else if (f.choixType === "carte") html = f.lieu ? lieuHtml(f.lieu) : `<p class="muet petit">Touche la carte pour placer le point.</p>`;
     else if (f.choixType === "auto" && !t) html = `<p class="muet petit">${f.titre.trim() ? "Pas de magasin trouvé pour cette mission : choisis un type de lieu ou place le point sur la carte." : "Écris la mission : le lieu se trouve tout seul."}</p>`;
-    else if (f.etat === "recherche") html = `<p class="muet petit">Recherche ${esc((t || typeParId(f.choixType))?.nom?.toLowerCase() || "")} la plus proche…</p>`;
+    else if (f.etat === "recherche") html = `<p class="muet petit">Recherche des ${esc(pluriel((t || typeParId(f.choixType))?.nom || "lieu"))} les plus proches…</p>`;
     else if (f.etat === "erreur") html = `<p class="muet petit">⚠️ La recherche n'a pas marché. <button type="button" class="ms-lien" data-action="relancer">Réessayer</button></p>`;
     else if (f.etat === "vide") html = `<p class="muet petit">Aucun lieu de ce type trouvé près de la maison.</p>`;
     else if (f.lieu && f.choixType !== "carte") {
         const t = typeParId(f.lieu.type);
-        html = `<div class="ms-lieu"><b>${t?.emoji || "📍"} ${f.candidats.length > 1 ? `Les ${f.candidats.length} ${esc((t?.nom || "lieu").toLowerCase())}s les plus proches` : esc(f.lieu.nom)}</b>
+        html = `<div class="ms-lieu"><b>${t?.emoji || "📍"} ${f.candidats.length > 1 ? `Les ${f.candidats.length} ${esc(pluriel(t?.nom || "lieu"))} les plus proches` : esc(f.lieu.nom)}</b>
             <span class="muet petit">${f.candidats.map(c => `${esc(c.nom)} (${texteDistance(c.d)})`).join(" · ")}</span>
             <span class="muet petit">Ils s'afficheront sur la carte : ${f.pour === compte.uid ? "tu choisiras" : `${esc(nom(f.pour))} choisira`} où aller.</span></div>`;
     }
@@ -437,7 +456,9 @@ function brancherFormulaire() {
 // Carte : une seule carte Leaflet, déplacée d'une page à l'autre
 function placerCarte() {
     const place = zone.querySelector("#ms-carte-place");
-    if (!place || !S.maison) return;
+    // carte déjà en place (ex. formulaire) : on met seulement les points à jour
+    if (!place) { if (S.carte?.carte && zone.contains(S.carte.boite)) { S.carte.carte.invalidateSize(); majCarte(); } return; }
+    if (!S.maison) return;
     if (!S.carte) {
         const boite = document.createElement("div");
         boite.className = "ms-carte";
@@ -462,6 +483,7 @@ function majCarte() {
         points.push([p.lat, p.lng]);
         return mk;
     };
+    if (S.maison && S.vue !== "mission") L.circle([S.maison.lat, S.maison.lng], { radius: rayon() * 1000, color: "#39d5ff", weight: 1.5, opacity: 0.8, fillColor: "#39d5ff", fillOpacity: 0.06, dashArray: "6 6", interactive: false }).addTo(calque);
     if (S.maison) ajouter(S.maison, "🏠", "maison", `<b>La maison</b>${S.maison.adresse ? `<br><span class="muet">${esc(S.maison.adresse)}</span>` : ""}`);
     if (S.vue === "carte") {
         // un même magasin pour deux missions : un seul point (les miennes d'abord)
@@ -494,7 +516,7 @@ function majCarte() {
         liste.forEach(x => ajouter(x, typeParId(x.type)?.emoji || "📍", "pour-moi", `<b>${esc(x.nom)}</b>`));
     }
     // recadrer seulement quand ce qu'on montre change
-    const cle = S.vue + "|" + points.map(p => p.join(",")).join(";");
+    const cle = S.vue + "|" + rayon() + "|" + points.map(p => p.join(",")).join(";");
     if (cle !== c.cle) {
         c.cle = cle;
         if (points.length > 1) carte.fitBounds(points, { padding: [40, 40], maxZoom: 16 });
@@ -741,6 +763,11 @@ async function viderPartie(g) {
 }
 
 function brancher() {
+    zone.addEventListener("input", (ev) => {
+        if (ev.target.id !== "ms-rayon") return;
+        ev.target.closest(".ms-rayon").querySelector(".ms-rayon-val").textContent = `${ev.target.value} km`;
+    });
+    zone.addEventListener("change", (ev) => { if (ev.target.id === "ms-rayon") changerRayon(+ev.target.value); });
     zone.addEventListener("click", async (ev) => {
         const b = ev.target.closest("button"); if (!b) return;
         if (b.closest(".ms-form-mission, .ms-maison-form")) return;
