@@ -60,7 +60,8 @@
 .vue-missions .ms-carte-zone.form{ margin: 0; border-radius: 14px; }
 .vue-missions .ms-carte-zone.form .ms-carte{ height: 240px; min-height: 0; }
 .vue-missions .leaflet-container{ font: inherit; background: #15122e; }
-.vue-missions .ms-carte .leaflet-tile-pane{ filter: sepia(1) hue-rotate(208deg) saturate(2.6) brightness(1.35) contrast(1.12); }
+/* OpenStreetMap en violet : rues claires, pâtés de maisons violets, bâtiments et eau plus sombres */
+.vue-missions .ms-carte .leaflet-tile-pane{ filter: grayscale(1) brightness(0.55) contrast(5.5) sepia(1) hue-rotate(215deg) saturate(3.5) brightness(0.75); }
 /* vignette et lignes d'écran, sous les épingles */
 .vue-missions .ms-carte::after{
     content: ""; position: absolute; inset: 0; z-index: 450; pointer-events: none;
