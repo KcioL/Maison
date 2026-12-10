@@ -266,3 +266,17 @@
 .feuille .ms-profil-boutons{ display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 160px; }
 .feuille .ms-profil-boutons label.ms-bouton{ cursor: pointer; }
 .feuille .ms-profil-boutons .ms-bouton[hidden]{ display: none; }
+
+/* Choix du lieu sur la fiche */
+.vue-missions .ms-lieux{ display: flex; flex-direction: column; gap: 0.4rem; }
+.vue-missions .ms-lieux-titre{ margin: 0.2rem 0 0; font-weight: 800; }
+.vue-missions .ms-lieu-choix{
+    display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: left; cursor: pointer;
+    padding: 0.6rem 0.75rem; border-radius: 12px; border: 2px solid transparent; background: var(--field-bg); color: var(--text-main); font: inherit;
+}
+.vue-missions .ms-lieu-choix:hover{ border-color: #ff4fa3; }
+.vue-missions .ms-lieu-emoji{ font-size: 1.3rem; }
+.vue-missions .ms-lieu-txt{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vue-missions .ms-lieu-txt b{ overflow-wrap: anywhere; }
+.vue-missions .ms-lieu-go{ flex: none; font: 700 0.78rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: #ff4fa3; border-radius: 6px; padding: 0.45rem 0.55rem; }
+.vue-missions .ms-nouvelle{ align-self: flex-start; font: 700 0.66rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; background: #ff4fa3; color: #fff; padding: 0.22rem 0.45rem; border-radius: 4px; margin-bottom: 0.1rem; }
