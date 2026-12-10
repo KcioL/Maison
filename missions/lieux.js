@@ -92,17 +92,25 @@ export function distance(a, b) {
 }
 export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString("fr-FR", { maximumFractionDigits: m < 10000 ? 2 : 1 })} km`;
 
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+// plusieurs serveurs : le principal est parfois saturé
+const OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter"
+];
 const memoire = new Map();
 
 async function overpass(requete) {
     let derniere;
     for (const url of OVERPASS) {
+        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), 15000);
         try {
-            const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+            const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: arret.signal });
             if (!r.ok) throw new Error("Overpass " + r.status);
             return (await r.json()).elements || [];
-        } catch (e) { derniere = e; }
+        } catch (e) { derniere = e; console.warn("Overpass", url, e); }
+        finally { clearTimeout(minuteur); }
     }
     throw derniere;
 }
@@ -149,9 +157,13 @@ export async function adresseDuPoint(lat, lng) {
     } catch { return ""; }
 }
 
-// lien d'itinéraire : Plans sur iPhone, Google Maps ailleurs
-export function lienItineraire(l) {
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    return ios ? `https://maps.apple.com/?daddr=${l.lat},${l.lng}&q=${encodeURIComponent(l.nom || "")}`
-        : `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`;
+// applis de guidage : l'itinéraire part de la position actuelle
+export const estIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export function liensItineraire(l) {
+    const liens = [
+        { nom: "Waze", emoji: "🚙", url: `https://waze.com/ul?ll=${l.lat},${l.lng}&navigate=yes` },
+        { nom: "Google Maps", emoji: "🗺️", url: `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}` }
+    ];
+    if (estIOS()) liens.push({ nom: "Plans", emoji: "🍎", url: `https://maps.apple.com/?daddr=${l.lat},${l.lng}&dirflg=d` });
+    return liens;
 }

@@ -50,35 +50,82 @@
 }
 .vue-missions .ms-onglet.actif{ background: var(--accent); color: var(--on-accent); }
 
-/* Carte */
-.vue-missions .ms-carte-zone{ position: relative; max-width: 900px; margin: 0 auto 0.8rem; border-radius: 18px; overflow: hidden; background: var(--field-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); }
-.vue-missions .ms-carte{ height: min(52vh, 460px); min-height: 260px; width: 100%; }
-.vue-missions .ms-carte-zone.fiche .ms-carte{ height: min(38vh, 340px); min-height: 220px; }
-.vue-missions .ms-carte-zone.form{ margin: 0; border-radius: 14px; box-shadow: none; }
-.vue-missions .ms-carte-zone.form .ms-carte{ height: 240px; min-height: 0; }
-.vue-missions .ms-carte-btn{
-    position: absolute; top: 10px; left: 10px; z-index: 500; border: none; border-radius: 999px; padding: 0.45rem 0.8rem;
-    background: var(--card-bg); color: var(--text-main); font: inherit; font-weight: 800; font-size: 0.85rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+/* Carte, style arcade */
+.vue-missions .ms-carte-zone{
+    position: relative; max-width: 900px; margin: 0 auto 0.8rem; border-radius: 18px; overflow: hidden; background: #15122e;
+    border: 2px solid #ff4fa3; box-shadow: 0 0 0 1px rgba(255, 79, 163, 0.35), 0 0 22px rgba(255, 79, 163, 0.35), 0 10px 26px rgba(0, 0, 0, 0.25);
 }
-.vue-missions .leaflet-container{ font: inherit; background: var(--field-bg); }
-[data-theme="sombre"] .vue-missions .leaflet-tile-pane{ filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88); }
+.vue-missions .ms-carte{ height: min(52vh, 460px); min-height: 260px; width: 100%; }
+.vue-missions .ms-carte-zone.fiche .ms-carte{ height: min(40vh, 360px); min-height: 230px; }
+.vue-missions .ms-carte-zone.form{ margin: 0; border-radius: 14px; }
+.vue-missions .ms-carte-zone.form .ms-carte{ height: 240px; min-height: 0; }
+.vue-missions .leaflet-container{ font: inherit; background: #15122e; }
+.vue-missions .ms-carte .leaflet-tile-pane{ filter: sepia(1) hue-rotate(208deg) saturate(2.6) brightness(1.35) contrast(1.12); }
+/* vignette et lignes d'écran, sous les épingles */
+.vue-missions .ms-carte::after{
+    content: ""; position: absolute; inset: 0; z-index: 450; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at center, transparent 55%, rgba(10, 6, 30, 0.55) 100%);
+}
+.vue-missions .ms-carte-btn{
+    position: absolute; top: 10px; left: 10px; z-index: 800; border: 1.5px solid #39d5ff; border-radius: 8px; padding: 0.35rem 0.7rem;
+    background: rgba(18, 14, 42, 0.88); color: #e9f9ff; font: 700 0.85rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; box-shadow: 0 0 10px rgba(57, 213, 255, 0.4);
+}
+.vue-missions .leaflet-bar{ border: 1.5px solid #ff4fa3 !important; box-shadow: 0 0 10px rgba(255, 79, 163, 0.4) !important; }
+.vue-missions .leaflet-bar a{ background: rgba(18, 14, 42, 0.9); color: #fff; border-bottom-color: rgba(255, 79, 163, 0.4); }
+.vue-missions .leaflet-bar a:hover{ background: #2a2260; color: #fff; }
+.vue-missions .leaflet-control-attribution{ background: rgba(18, 14, 42, 0.75) !important; color: #b9b3da; font-size: 0.62rem; }
+.vue-missions .leaflet-control-attribution a{ color: #39d5ff; }
+
+/* épingles néon */
 .ms-epingle-boite{ background: none; border: none; }
 .ms-epingle{
-    width: 40px; height: 40px; margin: 0 auto; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-    background: #fff; border: 3px solid var(--accent, #e07a5f); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); display: grid; place-items: center;
+    position: relative; width: 40px; height: 40px; margin: 0 auto; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: #1b1840; border: 3px solid #ff4fa3; display: grid; place-items: center;
+    box-shadow: 0 0 10px rgba(255, 79, 163, 0.85), 0 3px 8px rgba(0, 0, 0, 0.5);
 }
 .ms-epingle span{ transform: rotate(45deg); font-size: 1.2rem; line-height: 1; }
-.ms-epingle.maison{ border-color: #4a7c9b; }
-.ms-epingle.pour-moi{ border-color: #d6457a; animation: ms-pulse 1.8s ease-in-out infinite; }
-.ms-epingle.autre{ opacity: 0.6; transform: rotate(-45deg) scale(0.8); }
-@keyframes ms-pulse{ 50%{ box-shadow: 0 0 0 8px rgba(214, 69, 122, 0.18), 0 3px 8px rgba(0, 0, 0, 0.3); } }
-.ms-popup .leaflet-popup-content-wrapper{ border-radius: 14px; background: var(--card-bg, #fff); color: var(--text-main, #222); }
-.ms-popup .leaflet-popup-tip{ background: var(--card-bg, #fff); }
-.ms-popup .leaflet-popup-content{ margin: 0.75rem 0.9rem; font-size: 0.9rem; line-height: 1.35; }
+.ms-epingle.maison{ border-color: #39d5ff; box-shadow: 0 0 10px rgba(57, 213, 255, 0.85), 0 3px 8px rgba(0, 0, 0, 0.5); }
+.ms-epingle.autre{ border-color: #ffd23f; box-shadow: 0 0 8px rgba(255, 210, 63, 0.7), 0 3px 8px rgba(0, 0, 0, 0.5); transform: rotate(-45deg) scale(0.78); }
+.ms-epingle.pour-moi::after{
+    content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px solid #ff4fa3; transform: rotate(45deg);
+    animation: ms-radar 1.8s ease-out infinite;
+}
+@keyframes ms-radar{ from{ opacity: 0.9; inset: -4px; } to{ opacity: 0; inset: -20px; } }
+
+/* bulle de mission façon jeu */
+.vue-missions .ms-popup .leaflet-popup-content-wrapper{
+    border-radius: 6px; background: rgba(22, 18, 50, 0.96); color: #f3efff; border-left: 4px solid #ff4fa3;
+    box-shadow: 0 0 0 1px rgba(255, 79, 163, 0.35), 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.vue-missions .ms-popup .leaflet-popup-tip{ background: rgba(22, 18, 50, 0.96); }
+.vue-missions .ms-popup a.leaflet-popup-close-button{ color: #b9b3da; }
+.vue-missions .ms-popup .leaflet-popup-content{ margin: 0.7rem 0.9rem; font-size: 0.88rem; line-height: 1.35; }
+.vue-missions .ms-popup b{ font-family: "Oswald", "Inter", sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
 .ms-popup-mission{ display: flex; flex-direction: column; gap: 0.25rem; }
-.ms-popup-mission em{ font-size: 0.85rem; }
-.ms-popup-mission a{ font-weight: 800; color: var(--accent, #e07a5f); margin-top: 0.2rem; }
-.ms-popup .muet{ color: var(--text-muted, #777); font-size: 0.82rem; }
+.ms-popup-mission .ms-popup-titre{ display: flex; align-items: center; gap: 0.45rem; }
+.ms-popup-mission .ms-popup-titre .ms-avatar{ width: 26px; height: 26px; border-radius: 5px; font-size: 0.8rem; flex: none; }
+.ms-popup-mission .ms-popup-coeur{ color: #ff7fbd; font-weight: 700; font-size: 0.82rem; }
+.ms-popup-mission em{ font-size: 0.85rem; color: #ddd7f5; }
+.ms-popup-ruban{ align-self: flex-end; font: 700 0.62rem/1 "Oswald", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; background: #ff4fa3; color: #fff; padding: 0.2rem 0.4rem; border-radius: 3px; }
+.vue-missions .ms-popup .muet{ color: #a9a3cc; font-size: 0.8rem; }
+.ms-popup-actions{ display: flex; align-items: center; gap: 0.6rem; margin-top: 0.35rem; }
+.ms-popup-actions button{
+    border: none; border-radius: 6px; padding: 0.45rem 0.75rem; background: #ff4fa3; color: #fff; cursor: pointer;
+    font: 700 0.8rem/1 "Oswald", "Inter", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 0 10px rgba(255, 79, 163, 0.5);
+}
+.ms-popup-actions a{ color: #39d5ff !important; font-weight: 800; text-decoration: none; }
+
+/* choix de l'appli pour l'itinéraire */
+.feuille .ms-itineraire{ display: flex; flex-direction: column; gap: 0.6rem; }
+.feuille .ms-itineraire p{ margin: 0 0 0.2rem; }
+.feuille .ms-appli-gps{
+    display: flex; align-items: center; gap: 0.7rem; min-height: 54px; padding: 0.6rem 1rem; border-radius: 14px; text-decoration: none;
+    background: var(--field-bg); border: 2px solid var(--line); color: var(--text-main); font-weight: 800; font-size: 1.05rem;
+}
+.feuille .ms-appli-gps:hover{ border-color: var(--accent); }
+.feuille .ms-appli-gps span{ font-size: 1.5rem; }
 
 /* Listes de missions */
 .vue-missions .ms-actions{ max-width: 900px; margin: 0 auto 0.9rem; display: flex; justify-content: center; }

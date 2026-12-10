@@ -6,7 +6,7 @@ import { esc, toast, ouvrirFeuille, confirmer } from "../commun/ui.js";
 import {
     collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch, query, orderBy, increment
 } from "../commun/firestore.js";
-import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, lienItineraire } from "./lieux.js";
+import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, liensItineraire } from "./lieux.js";
 import { creerCarte, epingle } from "./carte.js";
 
 let racine, outils, zone, sel;
@@ -14,7 +14,8 @@ const S = {
     gid: null, vue: "carte", ouvert: null,
     missions: [], joueurs: {}, profils: {}, boutique: [], bons: [], maison: null,
     charges: { missions: false, maison: false },
-    arrets: [], form: null, carte: null
+    arrets: [], form: null, carte: null,
+    autour: { cle: "", liste: [], etat: "" }   // autres lieux du même type, autour de la maison
 };
 
 const refPartie = (g = S.gid) => doc(db, "missions", g);
@@ -49,7 +50,7 @@ function avatar(uid, classe = "") {
         : `<span class="ms-avatar ${classe}" aria-hidden="true">${esc((nom(uid) || "?").charAt(0).toUpperCase())}</span>`;
 }
 const autres = () => membres().filter(u => u !== compte.uid);
-const emojiDe = (m) => typeParId(m.lieu?.type)?.emoji || (m.lieu ? "📍" : "⭐");
+const emojiDe = (m) => typeParId(m.lieu?.type)?.emoji || deviner(m.titre)?.emoji || (m.lieu ? "📍" : "⭐");
 const dateCourte = (t) => t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 const SUGGESTIONS = ["Faire les courses", "Acheter du pain", "Lui apporter un café", "Récupérer le pressing", "Passer à la pharmacie", "Poster un colis", "Faire le plein", "Acheter des fleurs"];
 const EMOJIS_RECOMPENSE = ["🎁", "💆", "🍽️", "🎬", "🍕", "🛁", "😴", "🧽", "🍰", "💋", "🎮", "☕"];
@@ -107,7 +108,7 @@ function carteMission(m, { court = false } = {}) {
         <span class="ms-mission-txt">
             <b>${esc(m.titre)}</b>
             <span class="ms-mission-qui">${m.statut === "faite" ? `✅ Réussie par ${esc(pourMoi ? "toi" : nom(m.pour))} · ${dateCourte(m.faiteLe)}`
-                : pourMoi ? `${avatar(m.de, "mini")} ${esc(nom(m.de))} appréciera ça 💗` : `Pour ${avatar(m.pour, "mini")} ${esc(nom(m.pour))}`}</span>
+                : pourMoi && m.de === compte.uid ? "🎯 Mission perso" : pourMoi ? `${avatar(m.de, "mini")} ${esc(nom(m.de))} appréciera ça 💗` : `Pour ${avatar(m.pour, "mini")} ${esc(nom(m.pour))}`}</span>
             ${!court && m.message ? `<span class="ms-mission-msg">${esc(m.message)}</span>` : ""}
             ${m.lieu ? `<span class="muet petit">📍 ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""}</span>` : ""}
         </span>
@@ -197,24 +198,74 @@ function rendreMission(entete) {
     zone.innerHTML = entete + `
         <a class="ms-retour" href="${outils.lien("")}">‹ Missions</a>
         <article class="ms-fiche">
-            ${m.lieu ? `<div class="ms-carte-zone fiche"><div id="ms-carte-place"></div></div>` : ""}
+            ${m.lieu || typeAutour(m) ? `<div class="ms-carte-zone fiche"><div id="ms-carte-place"></div></div>` : ""}
             <section class="widget ms-fiche-carte ${m.statut}">
                 ${m.statut === "faite" ? `<span class="ms-etiquette faite">✅ Mission réussie · ${dateCourte(m.faiteLe)}</span>` : `<span class="ms-etiquette">Mission en cours</span>`}
                 <h2 class="ms-fiche-titre"><span aria-hidden="true">${emojiDe(m)}</span> ${esc(m.titre)}</h2>
-                <p class="ms-mission-qui">${pourMoi ? `${avatar(m.de, "mini")} ${esc(deMoi ? "Toi" : nom(m.de))} appréciera ça 💗` : `De toi, pour ${avatar(m.pour, "mini")} ${esc(nom(m.pour))}`}</p>
+                <p class="ms-mission-qui">${pourMoi && deMoi ? "🎯 Mission perso" : pourMoi ? `${avatar(m.de, "mini")} ${esc(nom(m.de))} appréciera ça 💗` : `De toi, pour ${avatar(m.pour, "mini")} ${esc(nom(m.pour))}`}</p>
                 ${m.message ? `<p class="ms-fiche-msg">« ${esc(m.message)} »</p>` : ""}
                 ${m.lieu ? `<div class="ms-lieu"><b>📍 ${esc(m.lieu.nom)}</b>
                     ${m.lieu.adresse ? `<span class="muet petit">${esc(m.lieu.adresse)}</span>` : ""}
                     ${d != null ? `<span class="muet petit">${texteDistance(d)} de la maison</span>` : ""}</div>` : ""}
                 <p class="ms-gain">Récompense : <b>+${argent(m.recompense)}</b> <span class="muet petit">et +${m.recompense} XP</span></p>
                 <div class="ms-fiche-actions">
-                    ${m.lieu && m.statut === "active" ? `<a class="ms-bouton" href="${esc(lienItineraire(m.lieu))}" target="_blank" rel="noopener">🧭 Y aller</a>` : ""}
+                    ${m.lieu && m.statut === "active" ? `<button type="button" class="ms-bouton" data-action="y-aller">🧭 Y aller</button>` : ""}
                     ${pourMoi && m.statut === "active" ? `<button type="button" class="ms-bouton principal" data-action="accomplir">✅ Mission accomplie</button>` : ""}
                 </div>
                 ${deMoi ? `<button type="button" class="ms-lien danger" data-action="supprimer-mission">${m.statut === "active" ? "Annuler la mission" : "Supprimer de l'historique"}</button>` : ""}
             </section>
         </article>`;
-    if (m.lieu) placerCarte();
+    const extra = autourHtml(m);
+    if (extra) zone.querySelector(".ms-gain").insertAdjacentHTML("beforebegin", extra);
+    if (m.lieu || typeAutour(m)) placerCarte();
+}
+
+// autres lieux du même type près de la maison (et le lieu à ajouter si la mission n'en a pas)
+function typeAutour(m) {
+    if (m.statut !== "active" || !S.maison) return null;
+    return m.lieu ? typeParId(m.lieu.type) : deviner(m.titre);
+}
+function autourHtml(m) {
+    const type = typeAutour(m);
+    if (!type) return "";
+    const cle = `${m.id}|${type.id}|${S.maison.lat},${S.maison.lng}`;
+    if (S.autour.cle !== cle) { S.autour = { cle, liste: [], etat: "recherche" }; chargerAutour(type, cle); }
+    const A = S.autour;
+    const autres = A.liste.filter(l => !m.lieu || distance(l, m.lieu) > 15);
+    if (!m.lieu) {
+        if (A.etat === "recherche") return `<p class="muet petit">Recherche ${esc(type.nom.toLowerCase())} la plus proche…</p>`;
+        if (A.etat === "erreur") return `<p class="muet petit">⚠️ La recherche du lieu n'a pas marché. <button type="button" class="ms-lien" data-action="relancer-autour">Réessayer</button></p>`;
+        if (!A.liste.length) return `<p class="muet petit">Aucun lieu de ce type trouvé près de la maison.</p>`;
+        const l = A.liste[0];
+        return `<div class="ms-lieu"><b>${type.emoji} ${esc(l.nom)}</b><span class="muet petit">${esc(l.adresse || "")}${l.adresse ? " · " : ""}${texteDistance(l.d)} de la maison</span>
+            <div class="ms-fiche-actions"><button type="button" class="ms-bouton petit" data-alt="0">🧭 Y aller</button>
+            <button type="button" class="ms-bouton petit principal" data-action="fixer-lieu">📍 Garder ce lieu</button></div></div>
+            ${A.liste.length > 1 ? `<p class="muet petit">Ou ailleurs :</p><div class="ms-puces">${A.liste.slice(1).map((x, i) => `<button type="button" class="ms-puce petite" data-alt="${i + 1}">${esc(x.nom)} · ${texteDistance(x.d)}</button>`).join("")}</div>` : ""}`;
+    }
+    if (!autres.length) return "";
+    return `<p class="muet petit">Autres ${esc(type.nom.toLowerCase())}s près de la maison :</p>
+        <div class="ms-puces">${autres.map(x => `<button type="button" class="ms-puce petite" data-alt="${A.liste.indexOf(x)}">${esc(x.nom)} · ${texteDistance(x.d)}</button>`).join("")}</div>`;
+}
+async function chargerAutour(type, cle) {
+    try {
+        const liste = await chercherProches(type, S.maison, 5);
+        if (S.autour.cle !== cle) return;
+        S.autour = { cle, liste, etat: "" };
+    } catch {
+        if (S.autour.cle !== cle) return;
+        S.autour = { cle, liste: [], etat: "erreur" };
+    }
+    if (S.vue === "mission") { if (S.carte) S.carte.cle = ""; rendre(); }
+}
+
+// choisir l'appli pour l'itinéraire
+function ficheItineraire(lieu) {
+    const f = ouvrirFeuille({ titre: "Y aller avec…" });
+    f.corps.innerHTML = `<div class="ms-itineraire">
+        <p class="muet petit"><b>${esc(lieu.nom)}</b>${lieu.adresse ? ` · ${esc(lieu.adresse)}` : ""}<br>L'itinéraire part de là où tu es.</p>
+        ${liensItineraire(lieu).map(l => `<a class="ms-appli-gps" href="${esc(l.url)}" target="_blank" rel="noopener"><span>${l.emoji}</span> ${esc(l.nom)}</a>`).join("")}
+    </div>`;
+    f.corps.querySelectorAll("a").forEach(a => a.addEventListener("click", () => setTimeout(() => f.fermer(), 300)));
 }
 
 // Nouvelle mission
@@ -284,16 +335,18 @@ async function chercherLieu() {
     if (!f.recompenseTouchee) majRecompense(type.recompense);
     f.etat = "recherche"; majLieuFormulaire();
     const demande = ++f.demande;
+    let fin; f.recherche = new Promise(r => fin = r);
     try {
         const liste = await chercherProches(type, S.maison, 4);
-        if (demande !== f.demande || S.form !== f) return;
+        if (demande !== f.demande || S.form !== f) return fin();
         f.candidats = liste; f.lieu = liste[0] || null; f.etat = liste.length ? "" : "vide";
     } catch (e) {
         console.warn(e);
-        if (demande !== f.demande || S.form !== f) return;
+        if (demande !== f.demande || S.form !== f) return fin();
         f.etat = "erreur";
     }
     majLieuFormulaire();
+    f.recherche = null; fin();
 }
 function majRecompense(v) {
     const f = S.form; f.recompense = v;
@@ -342,9 +395,21 @@ function brancherFormulaire() {
         const titre = f.titre.trim();
         if (!titre) { toast("Écris la mission."); return; }
         if (!(f.recompense >= 0)) { toast("Indique une récompense."); return; }
-        const lieu = f.choixType === "aucun" ? null : f.lieu;
-        if (f.choixType === "carte" && !lieu) { toast("Touche la carte pour placer le point."); return; }
+        if (f.choixType === "carte" && !f.lieu) { toast("Touche la carte pour placer le point."); return; }
         const bouton = form.querySelector("[type=submit]"); bouton.disabled = true;
+        // la recherche du lieu n'est peut-être pas finie (mission tapée puis envoyée tout de suite)
+        if (f.choixType !== "aucun" && f.choixType !== "carte" && !f.lieu && S.maison) {
+            clearTimeout(f.attente);
+            if (f.choixType === "auto") f.type = deviner(f.titre);
+            const type = f.choixType === "auto" ? f.type : typeParId(f.choixType);
+            if (type) {
+                bouton.textContent = "Recherche du lieu…";
+                if (f.recherche) { while (f.recherche) await f.recherche; } else await chercherLieu();
+                bouton.textContent = "Envoyer la mission";
+                if (!f.lieu && !await confirmer({ titre: "Aucun lieu trouvé", message: f.etat === "erreur" ? "La recherche du magasin n'a pas marché (connexion ?). Envoyer la mission sans point sur la carte ?" : "Pas de magasin de ce type trouvé près de la maison. Envoyer la mission sans point sur la carte ?", bouton: "Envoyer quand même" })) { bouton.disabled = false; return; }
+            }
+        }
+        const lieu = f.choixType === "aucun" ? null : f.lieu;
         try {
             await addDoc(refMissions(), {
                 titre: titre.slice(0, 80), message: f.message.trim().slice(0, 300) || null,
@@ -390,15 +455,24 @@ function majCarte() {
     if (S.vue === "carte") {
         S.missions.filter(m => m.statut === "active" && m.lieu).forEach(m => {
             ajouter(m.lieu, emojiDe(m), m.pour === compte.uid ? "pour-moi" : "",
-                `<div class="ms-popup-mission"><b>${esc(m.titre)}</b>
-                <span>${m.pour === compte.uid ? `💗 ${esc(nom(m.de))} appréciera ça` : `Pour ${esc(nom(m.pour))}`}</span>
+                `<div class="ms-popup-mission">${Date.now() - (m.creeLe || 0) < 86400000 ? `<span class="ms-popup-ruban">Nouvelle mission</span>` : ""}
+                <div class="ms-popup-titre">${avatar(m.de)}<b>${esc(m.titre)}</b></div>
+                <span class="ms-popup-coeur">${m.pour === compte.uid && m.de === compte.uid ? "🎯 Mission perso" : m.pour === compte.uid ? `+💗 ${esc(nom(m.de))} appréciera ça` : `Pour ${esc(nom(m.pour))}`}</span>
                 ${m.message ? `<em>${esc(m.message)}</em>` : ""}
                 <span class="muet">📍 ${esc(m.lieu.nom)}${S.maison ? ` · ${texteDistance(distance(S.maison, m.lieu))}` : ""}</span>
-                <a href="${outils.lien(`m/${m.id}`)}">Voir la mission ›</a></div>`);
+                <div class="ms-popup-actions"><button type="button" data-y-aller="${esc(m.id)}">🧭 Y aller</button><a href="${outils.lien(`m/${m.id}`)}">Voir ›</a></div></div>`);
         });
     } else if (S.vue === "mission") {
         const m = S.missions.find(x => x.id === S.ouvert);
-        if (m?.lieu) ajouter(m.lieu, emojiDe(m), "pour-moi", `<b>${esc(m.lieu.nom)}</b>`).openPopup?.();
+        if (m) S.autour.liste.forEach((x, i) => {
+            if (m.lieu && distance(x, m.lieu) <= 15) return;
+            ajouter(x, typeParId(x.type)?.emoji || "📍", m.lieu ? "autre" : i === 0 ? "pour-moi" : "autre",
+                `<div class="ms-popup-mission"><b>${esc(x.nom)}</b><span class="muet">${texteDistance(x.d)} de la maison</span>
+                <div class="ms-popup-actions"><button type="button" data-alt="${i}">🧭 Y aller</button></div></div>`);
+        });
+        if (m?.lieu) ajouter(m.lieu, emojiDe(m), "pour-moi", `<div class="ms-popup-mission"><b>${esc(m.lieu.nom)}</b>
+            ${m.lieu.adresse ? `<span class="muet">${esc(m.lieu.adresse)}</span>` : ""}
+            <div class="ms-popup-actions"><button type="button" data-action="y-aller">🧭 Y aller</button></div></div>`);
     } else if (S.vue === "nouvelle" && S.form) {
         S.form.candidats.filter(x => x !== S.form.lieu).forEach(x => ajouter(x, typeParId(x.type)?.emoji || "📍", "autre", `<b>${esc(x.nom)}</b>`));
         if (S.form.lieu) ajouter(S.form.lieu, typeParId(S.form.lieu.type)?.emoji || "📍", "pour-moi", `<b>${esc(S.form.lieu.nom)}</b>`);
@@ -664,6 +738,15 @@ function brancher() {
         else if (b.dataset.acheter) { const r = S.boutique.find(x => x.id === b.dataset.acheter); if (r) acheter(r); }
         else if (b.dataset.offert) { const x = S.bons.find(y => y.id === b.dataset.offert); if (x) marquerOffert(x); }
         else if (action === "accomplir" && m) { b.disabled = true; await accomplir(m); }
+        else if (action === "y-aller" && m?.lieu) ficheItineraire(m.lieu);
+        else if (b.dataset.yAller) { const x = S.missions.find(y => y.id === b.dataset.yAller); if (x?.lieu) ficheItineraire(x.lieu); }
+        else if (b.dataset.alt != null) { const x = S.autour.liste[+b.dataset.alt]; if (x) ficheItineraire(x); }
+        else if (action === "relancer-autour") { S.autour.cle = ""; rendre(); }
+        else if (action === "fixer-lieu" && m && S.autour.liste[0]) {
+            const l = S.autour.liste[0];
+            try { await updateDoc(refMission(m.id), { lieu: { nom: String(l.nom).slice(0, 120), lat: l.lat, lng: l.lng, adresse: (l.adresse || "").slice(0, 200) || null, type: l.type || null } }); toast("Lieu ajouté à la mission."); }
+            catch (e) { console.error(e); toast("Impossible d'ajouter le lieu. Réessaie."); }
+        }
         else if (action === "supprimer-mission" && m) supprimerMission(m);
     });
 }
