@@ -15,6 +15,7 @@ let vus = null;
 let vusExiste = false;
 let arrets = [];
 const affiches = new Map(); // "collection|emplacement" -> id
+const precedents = {};      // ce qui avait été vu avant cette visite (pour marquer « nouveau » dans l'appli)
 let appliActive = null;
 const ecouteurs = new Set();
 const cle = (col, id) => `${col}__${id}`;
@@ -46,6 +47,12 @@ export function affiche(col, id, emplacement = "") {
     if (id) affiches.set(k, id); else affiches.delete(k);
     verifier();
 }
+// date de la dernière activité vue avant cette visite : ce qui est plus récent est « nouveau »
+export function vuAvant(col, id) {
+    const k = cle(col, id);
+    if (k in precedents) return precedents[k];
+    return vus?.[k] ?? Infinity;
+}
 export function appliAffichee(id) { appliActive = id; verifier(); }
 
 // Marque comme vu ce que l'appli à l'écran affiche
@@ -59,6 +66,7 @@ function verifier() {
             if (el && aDuNouveau(col, el)) nouveaux[cle(col, id)] = el.activite?.le ?? 0;
         }
         if (Object.keys(nouveaux).length) {
+            for (const k of Object.keys(nouveaux)) if (!(k in precedents)) precedents[k] = vus[k] ?? 0;
             Object.assign(vus, nouveaux);
             setDoc(refVus(), { m: nouveaux }, { merge: true }).catch(e => console.warn("vus", e));
         }
