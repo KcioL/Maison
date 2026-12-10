@@ -67,6 +67,9 @@ export const TYPES = [
     { id: "dechetterie", nom: "Déchèterie", emoji: "♻️", mots: ["dechetterie", "déchetterie", "dechet", "déchèterie", "encombrant", "verre", "recyclage"],
       filtres: ['nwr["amenity"="recycling"]["recycling_type"="centre"]', 'nwr["amenity"="recycling"]["recycling:glass_bottles"="yes"]'], recompense: 150 }
 ];
+// mot utilisé par la recherche de secours (Nominatim)
+const MOTS_RECHERCHE = {"courses": "supermarché", "pain": "boulangerie", "patisserie": "pâtisserie", "cafe": "café", "pharmacie": "pharmacie", "pressing": "pressing", "laverie": "laverie", "poste": "bureau de poste", "essence": "station-service", "fleurs": "fleuriste", "boucherie": "boucherie", "fromage": "fromagerie", "primeur": "primeur", "alcool": "caviste", "tabac": "bureau de tabac", "banque": "distributeur de billets", "pizza": "pizzeria", "kebab": "kebab", "burger": "fast food", "sushi": "restaurant japonais", "restaurant": "restaurant", "glace": "glacier", "bricolage": "magasin de bricolage", "animaux": "animalerie", "veto": "vétérinaire", "medecin": "médecin", "coiffeur": "coiffeur", "livres": "librairie", "sport": "salle de sport", "parc": "parc", "marche": "marché", "dechetterie": "déchetterie"};
+
 export const typeParId = (id) => TYPES.find(t => t.id === id) || null;
 
 const simple = (s) => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9œ]+/g, " ") + " ";
@@ -92,23 +95,20 @@ export function distance(a, b) {
 }
 export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString("fr-FR", { maximumFractionDigits: m < 10000 ? 2 : 1 })} km`;
 
-// plusieurs serveurs : le principal est parfois saturé
-const OVERPASS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter"
-];
+// Overpass ne sert plus que de secours : il est souvent saturé et peut mettre 15 s à répondre
+const OVERPASS = ["https://overpass-api.de/api/interpreter"];
 const memoire = new Map();
 
 async function overpass(requete) {
     let derniere;
     for (const url of OVERPASS) {
-        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), 15000);
+        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), 12000);
         try {
             const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: arret.signal });
             if (!r.ok) throw new Error("Overpass " + r.status);
-            return (await r.json()).elements || [];
+            const texte = await r.text();
+            if (!texte.trim().startsWith("{")) throw new Error("Overpass : réponse inattendue");
+            return JSON.parse(texte).elements || [];
         } catch (e) { derniere = e; console.warn("Overpass", url, e); }
         finally { clearTimeout(minuteur); }
     }
@@ -118,26 +118,74 @@ async function overpass(requete) {
 const adresseDe = (tags) => [[tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" "), tags["addr:city"]].filter(Boolean).join(", ");
 
 // les lieux de ce type les plus proches de « depuis » ({ lat, lng }), du plus proche au plus loin
+// résultats gardés une semaine sur l'appareil : la deuxième fois, c'est instantané
+const CLE_STOCKAGE = "missions-lieux";
+const SEMAINE = 7 * 24 * 3600 * 1000;
+function lireStock() { try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch { return {}; } }
+function ecrireStock(cle, liste) {
+    try {
+        const stock = lireStock(), maintenant = Date.now();
+        for (const k of Object.keys(stock)) if (maintenant - stock[k].le > SEMAINE) delete stock[k];
+        stock[cle] = { le: maintenant, liste };
+        localStorage.setItem(CLE_STOCKAGE, JSON.stringify(stock));
+    } catch { }
+}
+
 export async function chercherProches(type, depuis, nombre = 5) {
     const cle = `${type.id}|${depuis.lat.toFixed(4)}|${depuis.lng.toFixed(4)}`;
     if (memoire.has(cle)) return memoire.get(cle);
+    const garde = lireStock()[cle];
+    if (garde && Date.now() - garde.le < SEMAINE && garde.liste.length) { memoire.set(cle, garde.liste); return garde.liste; }
+    // Nominatim d'abord (répond en 1 s), Overpass seulement s'il ne trouve rien
     let liste = [];
-    for (const rayon of [1500, 5000, 15000]) {
-        const q = `[out:json][timeout:20];(${type.filtres.map(f => `${f}(around:${rayon},${depuis.lat},${depuis.lng});`).join("")});out center tags 60;`;
-        const elements = await overpass(q);
-        liste = elements.map(e => {
+    try { liste = await parNominatim(type, depuis); } catch (e) { console.warn("Nominatim", e); }
+    if (!liste.length) {
+        try { liste = await parOverpass(type, depuis); }
+        catch (e) { if (!liste.length) throw e; }
+    }
+    // un même magasin peut être noté deux fois (point et bâtiment)
+    const vus = new Set();
+    liste = liste.sort((a, b) => a.d - b.d)
+        .filter(l => { const k = `${l.nom}|${Math.round(l.lat * 2000)}|${Math.round(l.lng * 2000)}`; if (vus.has(k)) return false; vus.add(k); return true; })
+        .slice(0, nombre);
+    memoire.set(cle, liste);
+    if (liste.length) ecrireStock(cle, liste);
+    return liste;
+}
+
+// une seule requête, assez large pour la campagne
+async function parOverpass(type, depuis) {
+    for (const rayon of [8000, 25000]) {
+        const q = `[out:json][timeout:25];(${type.filtres.map(f => `${f}(around:${rayon},${depuis.lat},${depuis.lng});`).join("")});out tags center 80;`;
+        const liste = (await overpass(q)).map(e => {
             const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
             if (lat == null || lng == null) return null;
             const tags = e.tags || {};
             return { nom: tags.name || tags.brand || type.nom, lat, lng, adresse: adresseDe(tags), type: type.id, d: distance(depuis, { lat, lng }) };
-        }).filter(Boolean).sort((a, b) => a.d - b.d);
-        if (liste.length) break;
+        }).filter(Boolean);
+        if (liste.length) return liste;
     }
-    // un même magasin peut être noté deux fois (point et bâtiment)
-    const vus = new Set();
-    liste = liste.filter(l => { const k = `${l.nom}|${Math.round(l.lat * 2000)}|${Math.round(l.lng * 2000)}`; if (vus.has(k)) return false; vus.add(k); return true; }).slice(0, nombre);
-    memoire.set(cle, liste);
-    return liste;
+    return [];
+}
+
+// recherche « boulangerie » dans un carré autour de la maison (les rues « de la Boulangerie » sont écartées)
+const PAS_UN_LIEU = ["highway", "place", "boundary", "landuse", "natural", "waterway", "railway", "route"];
+async function parNominatim(type, depuis) {
+    const mot = MOTS_RECHERCHE[type.id] || type.nom;
+    for (const km of [6, 20]) {
+        const dLat = km / 111, dLng = km / (111 * Math.cos(depuis.lat * Math.PI / 180));
+        const boite = [depuis.lng - dLng, depuis.lat + dLat, depuis.lng + dLng, depuis.lat - dLat].map(v => v.toFixed(5)).join(",");
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&accept-language=fr&bounded=1&viewbox=${boite}&q=${encodeURIComponent(mot)}`);
+        if (!r.ok) throw new Error("Nominatim " + r.status);
+        const liste = (await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category)).map(x => {
+            const a = x.address || {}, lat = +x.lat, lng = +x.lon;
+            const rue = [a.house_number, a.road].filter(Boolean).join(" ");
+            return { nom: x.name || type.nom, lat, lng, adresse: [rue, a.city || a.town || a.village].filter(Boolean).join(", "), type: type.id, d: distance(depuis, { lat, lng }) };
+        });
+        if (liste.length) return liste;
+        await new Promise(ok => setTimeout(ok, 1100));   // Nominatim : une requête par seconde
+    }
+    return [];
 }
 
 // adresse -> positions possibles (Nominatim)
