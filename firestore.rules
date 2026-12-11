@@ -2,17 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ==================================================================
-    // SITE « MAISON » (dashboard, stock, recettes)
-    // Connexion obligatoire : comptes e-mail Firebase Auth.
-    //
-    // Les stocks, les listes et les carnets de recettes se partagent tous
-    // de la même façon. Chaque document partagé contient :
-    //   name, ownerId, memberIds (liste des comptes), members ({ uid: e-mail }), createdAt
-    //   - seuls ses membres le voient et modifient son contenu
-    //   - seul le propriétaire le renomme, gère les accès ou le supprime
-    //   - un membre peut le quitter
-    // ==================================================================
+    // SITE "MAISON" (dashboard, stock, recettes)
 
     function connecte() { return request.auth != null; }
 
@@ -28,7 +18,7 @@ service cloud.firestore {
         && d.members.keys().toSet() == d.memberIds.toSet()
         && d.createdAt is int;
     }
-    // activite : dernière modification du contenu, { le, par } (petit rond « nouveau »)
+    // activite : dernière modification du contenu, { le, par }
     function activiteValide(d) {
       return !('activite' in d)
         || (d.activite is map && d.activite.keys().hasOnly(['le', 'par'])
@@ -67,10 +57,7 @@ service cloud.firestore {
       return connecte() && resource.data.ownerId == request.auth.uid;
     }
 
-    // ------------------------------------------------------------------
     // Vus : pour chaque compte, la dernière activité vue de chaque élément
-    // partagé (le petit rond « nouveau » disparaît une fois vu). Privé.
-    // ------------------------------------------------------------------
     match /vus/{uid} {
       allow read, delete: if connecte() && request.auth.uid == uid;
       allow create, update: if connecte() && request.auth.uid == uid
@@ -79,11 +66,7 @@ service cloud.firestore {
         && request.resource.data.m.size() <= 2000;
     }
 
-    // ------------------------------------------------------------------
-    // Annuaire : e-mail -> compte, pour partager avec quelqu'un.
-    // On s'y inscrit soi-même avec un e-mail vérifié ; on ne peut que
-    // consulter une adresse précise, jamais lister l'annuaire.
-    // ------------------------------------------------------------------
+    // Annuaire : e-mail -> compte, pour partager avec quelqu'un
     match /annuaire/{email} {
       allow get: if connecte();
       allow list: if false;
@@ -98,9 +81,7 @@ service cloud.firestore {
       allow delete: if connecte() && resource.data.uid == request.auth.uid;
     }
 
-    // ------------------------------------------------------------------
     // Listes partagées (dashboard) : courses et choses à faire
-    // ------------------------------------------------------------------
     match /listes/{listeId} {
       function champsListe() { return ['name', 'type', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreDeLaListe() {
@@ -132,9 +113,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Gestion des stocks
-    // ------------------------------------------------------------------
     match /stocks/{stockId} {
       function champsStock() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreDuStock() {
@@ -146,7 +125,7 @@ service cloud.firestore {
       allow update: if modifierPartage(champsStock());
       allow delete: if supprimerPartage();
 
-      // Les rangements (frigo, placards…)
+      // Les rangements (frigo, placards...)
       match /storages/{storageId} {
         function validStorage(d) {
           return d.keys().hasAll(['name', 'type', 'createdAt', 'createdBy'])
@@ -190,11 +169,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Carnets de recettes partagés
-    //   carnets/{carnet}/recettes/{recette}/photos/{photo}
-    // Les photos sont stockées en texte (data URL), une par document.
-    // ------------------------------------------------------------------
     match /carnets/{carnetId} {
       function champsCarnet() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreDuCarnet() {
@@ -209,7 +184,7 @@ service cloud.firestore {
       match /recettes/{recetteId} {
         function validRecette(d) {
           return d.keys().hasAll(['titre', 'ingredients', 'etapes', 'photos', 'creeLe', 'modifieLe'])
-            && d.keys().hasOnly(['titre', 'ingredients', 'etapes', 'source', 'notes', 'categories', 'photos', 'miniature', 'creeLe', 'modifieLe'])
+            && d.keys().hasOnly(['titre', 'ingredients', 'etapes', 'source', 'notes', 'portions', 'categories', 'photos', 'miniature', 'creeLe', 'modifieLe'])
             && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 200
             && d.ingredients is list && d.ingredients.size() <= 300
             && d.etapes is list && d.etapes.size() <= 300
@@ -217,6 +192,7 @@ service cloud.firestore {
                 || (d.source is string && d.source.size() <= 2000 && d.source.matches('https?://.*')))
             && (!('notes' in d) || d.notes == null || (d.notes is string && d.notes.size() <= 20000))
             && (!('categories' in d) || (d.categories is list && d.categories.size() <= 12))
+            && (!('portions' in d) || d.portions == null || (d.portions is int && d.portions >= 1 && d.portions <= 100))
             && d.photos is list && d.photos.size() <= 12
             && (!('miniature' in d) || d.miniature == null
                 || (d.miniature is string && d.miniature.size() <= 600000 && d.miniature.matches('data:image/.*')))
@@ -241,11 +217,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Muscu : programmes d'entraînement partagés
-    //   programmes/{programme}/seances/{seance}
-    //   une séance : nom, ordre, exercices (liste), modifieLe, modifiePar
-    // ------------------------------------------------------------------
     match /programmes/{programmeId} {
       function champsProgramme() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreDuProgramme() {
@@ -272,10 +244,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Muscu : exercices ajoutés par les membres, visibles par tout le site
-    //   chacun peut en ajouter ; seul son auteur peut le retirer
-    // ------------------------------------------------------------------
     match /exercicesPerso/{exoId} {
       function exerciceValide(d) {
         return d.keys().hasAll(['nom', 'groupe', 'materiel', 'reps', 'video', 'creePar', 'creeParNom', 'creeLe'])
@@ -295,10 +264,7 @@ service cloud.firestore {
       allow delete: if connecte() && resource.data.creePar == request.auth.uid;
     }
 
-    // ------------------------------------------------------------------
     // Abonnements : listes d'abonnements partagées
-    //   abonnements/{liste}/lignes/{abonnement}
-    // ------------------------------------------------------------------
     match /abonnements/{listeId} {
       function champsAbonnements() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreAbonnements() {
@@ -330,10 +296,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Loyer & charges : foyers partagés
-    //   foyers/{foyer}/donnees/config (un seul document de réglages)
-    // ------------------------------------------------------------------
     match /foyers/{foyerId} {
       function champsFoyer() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreFoyer() {
@@ -363,12 +326,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Garage : véhicules partagés (carnet d'entretien)
-    //   vehicules/{vehicule}/donnees/fiche        fiche technique
-    //   vehicules/{vehicule}/entretiens/{id}      entretiens et alertes
-    //   vehicules/{vehicule}/historique/{id}      interventions faites
-    // ------------------------------------------------------------------
     match /vehicules/{vehiculeId} {
       function champsVehicule() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreVehicule() {
@@ -449,10 +407,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Menus de la semaine (partagés comme les listes)
-    //   menus/{menu}/repas/{repas}   un plat prévu (date, midi / soir)
-    // ------------------------------------------------------------------
     match /menus/{menuId} {
       function champsMenu() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreMenu() {
@@ -467,13 +422,18 @@ service cloud.firestore {
         function texteOuNullMenu(v, n) { return v == null || (v is string && v.size() <= n); }
         function repasValide(d) {
           return d.keys().hasAll(['date', 'moment', 'titre', 'modifieLe', 'modifiePar'])
-            && d.keys().hasOnly(['date', 'moment', 'titre', 'carnetId', 'recetteId', 'ingredients', 'note', 'ordre', 'creeLe', 'modifieLe', 'modifiePar'])
+            && d.keys().hasOnly(['date', 'moment', 'titre', 'carnetId', 'recetteId', 'ingredients', 'etapes', 'source', 'notesRecette', 'miniature', 'note', 'ordre', 'creeLe', 'modifieLe', 'modifiePar'])
             && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.moment in ['matin', 'midi', 'gouter', 'soir']
             && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 120
             && texteOuNullMenu(d.get('carnetId', null), 40) && texteOuNullMenu(d.get('recetteId', null), 40)
             && (d.get('ingredients', null) == null || (d.ingredients is list && d.ingredients.size() <= 200))
             && texteOuNullMenu(d.get('note', null), 300)
+            // copie de la recette
+            && (d.get('etapes', null) == null || (d.etapes is list && d.etapes.size() <= 300))
+            && (d.get('source', null) == null || (d.source is string && d.source.size() <= 2000 && d.source.matches('https?://.*')))
+            && texteOuNullMenu(d.get('notesRecette', null), 5000)
+            && (d.get('miniature', null) == null || (d.miniature is string && d.miniature.size() <= 200000 && d.miniature.matches('data:image/.*')))
             && d.modifieLe is int
             && d.modifiePar == request.auth.uid;
         }
@@ -482,10 +442,7 @@ service cloud.firestore {
       }
     }
 
-    // ------------------------------------------------------------------
     // Meubles (partagés comme les listes)
-    //   meubles/{liste}/articles/{meuble}/photos/{photo}
-    // ------------------------------------------------------------------
     match /meubles/{listeMeublesId} {
       function champsMeubles() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
       function membreMeubles() {
@@ -531,6 +488,115 @@ service cloud.firestore {
             && request.resource.data.data.matches('data:image/.*');
           allow update: if false;
         }
+      }
+    }
+
+    // Missions : liste, joueurs (argent et xp de chacun), boutique, bons achetés, adresse de la maison
+    match /missions/{groupeMissionsId} {
+      function champsMissions() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
+      function membresMissions() { return get(/databases/$(database)/documents/missions/$(groupeMissionsId)).data.memberIds; }
+      function membreMissions() { return connecte() && request.auth.uid in membresMissions(); }
+      function texteMission(v, n) { return v == null || (v is string && v.size() <= n); }
+      allow read: if lirePartage();
+      allow create: if creerPartage(champsMissions());
+      allow update: if modifierPartage(champsMissions());
+      allow delete: if supprimerPartage();
+
+      match /liste/{missionId} {
+        function lieuValide(l) {
+          return l == null || (l is map && l.keys().hasOnly(['nom', 'lat', 'lng', 'adresse', 'type'])
+            && l.nom is string && l.nom.size() <= 120 && l.lat is number && l.lng is number
+            && texteMission(l.get('adresse', null), 200) && texteMission(l.get('type', null), 30));
+        }
+        function missionValide(d) {
+          return d.keys().hasAll(['titre', 'de', 'pour', 'statut', 'recompense', 'creeLe'])
+            && d.keys().hasOnly(['titre', 'message', 'de', 'pour', 'statut', 'recompense', 'lieu', 'creeLe', 'faiteLe'])
+            && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 80
+            && texteMission(d.get('message', null), 300)
+            && d.de is string && d.pour is string && d.pour in membresMissions()
+            && d.statut in ['active', 'faite']
+            && d.recompense is int && d.recompense >= 0 && d.recompense <= 100000
+            && lieuValide(d.get('lieu', null))
+            && d.creeLe is int && (d.get('faiteLe', null) == null || d.faiteLe is int);
+        }
+        allow read: if membreMissions();
+        allow create: if membreMissions() && missionValide(request.resource.data)
+          && request.resource.data.de == request.auth.uid && request.resource.data.statut == 'active';
+        // celui qui l'a donnée la modifie ; celui qui la reçoit peut ajouter le lieu et la marquer comme faite
+        allow update: if membreMissions() && missionValide(request.resource.data)
+          && request.resource.data.de == resource.data.de && request.resource.data.creeLe == resource.data.creeLe
+          && (resource.data.de == request.auth.uid
+            || (resource.data.pour == request.auth.uid && resource.data.statut == 'active'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'faiteLe', 'lieu'])));
+        allow delete: if membreMissions() && (resource.data.de == request.auth.uid
+          || get(/databases/$(database)/documents/missions/$(groupeMissionsId)).data.ownerId == request.auth.uid);
+      }
+
+      // chacun ne touche qu'à son propre compte (l'argent ne peut pas passer sous 0)
+      match /joueurs/{joueurId} {
+        allow read: if membreMissions();
+        allow create, update: if membreMissions() && request.auth.uid == joueurId
+          && request.resource.data.keys().hasOnly(['argent', 'xp', 'faites', 'modifieLe'])
+          && request.resource.data.get('argent', 0) is int && request.resource.data.get('argent', 0) >= 0
+          && request.resource.data.get('xp', 0) is int && request.resource.data.get('xp', 0) >= 0
+          && request.resource.data.get('faites', 0) is int && request.resource.data.get('faites', 0) >= 0;
+        allow delete: if membreMissions() && (request.auth.uid == joueurId
+          || get(/databases/$(database)/documents/missions/$(groupeMissionsId)).data.ownerId == request.auth.uid);
+      }
+
+      // nom et photo de chaque personne : chacun peut les modifier
+      match /profils/{profilId} {
+        allow read: if membreMissions();
+        allow create, update: if membreMissions() && profilId in membresMissions()
+          && request.resource.data.keys().hasOnly(['nom', 'photo', 'modifieLe', 'modifiePar'])
+          && request.resource.data.nom is string && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 30
+          && (request.resource.data.get('photo', null) == null
+            || (request.resource.data.photo is string && request.resource.data.photo.size() <= 300000 && request.resource.data.photo.matches('data:image/.*')))
+          && request.resource.data.modifiePar == request.auth.uid;
+        allow delete: if membreMissions();
+      }
+
+      match /boutique/{recompenseId} {
+        function recompenseValide(d) {
+          return d.keys().hasOnly(['titre', 'prix', 'emoji', 'offertPar', 'creeLe'])
+            && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 80
+            && d.prix is int && d.prix >= 1 && d.prix <= 1000000
+            && texteMission(d.get('emoji', null), 16)
+            && d.offertPar == request.auth.uid && d.creeLe is int;
+        }
+        allow read: if membreMissions();
+        allow create: if membreMissions() && recompenseValide(request.resource.data);
+        allow update: if membreMissions() && resource.data.offertPar == request.auth.uid && recompenseValide(request.resource.data);
+        allow delete: if membreMissions() && (resource.data.offertPar == request.auth.uid
+          || get(/databases/$(database)/documents/missions/$(groupeMissionsId)).data.ownerId == request.auth.uid);
+      }
+
+      match /bons/{bonId} {
+        function bonValide(d) {
+          return d.keys().hasOnly(['titre', 'emoji', 'prix', 'acheteur', 'offertPar', 'statut', 'creeLe', 'offertLe'])
+            && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 80
+            && texteMission(d.get('emoji', null), 16)
+            && d.prix is int && d.prix >= 1
+            && d.acheteur in membresMissions() && d.offertPar is string
+            && d.statut in ['a_offrir', 'offert'] && d.creeLe is int
+            && (d.get('offertLe', null) == null || d.offertLe is int);
+        }
+        allow read: if membreMissions();
+        allow create: if membreMissions() && bonValide(request.resource.data)
+          && request.resource.data.acheteur == request.auth.uid && request.resource.data.statut == 'a_offrir';
+        allow update: if membreMissions() && bonValide(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statut', 'offertLe']);
+        allow delete: if membreMissions();
+      }
+
+      match /reglages/{reglageId} {
+        allow read, delete: if membreMissions();
+        allow create, update: if membreMissions() && reglageId == 'maison'
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'adresse', 'rayon', 'modifieLe', 'modifiePar'])
+          && request.resource.data.lat is number && request.resource.data.lng is number
+          && (!('rayon' in request.resource.data) || (request.resource.data.rayon is int && request.resource.data.rayon >= 1 && request.resource.data.rayon <= 100))
+          && texteMission(request.resource.data.get('adresse', null), 200)
+          && request.resource.data.modifiePar == request.auth.uid;
       }
     }
 
