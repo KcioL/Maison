@@ -63,8 +63,8 @@ export const TYPES = [
       filtres: ['nwr["leisure"="fitness_centre"]', 'nwr["amenity"="gym"]', 'nwr["leisure"="sports_centre"]["sport"~"fitness|bodybuilding|crossfit|weightlifting"]'], recompense: 150,
       // salles sans nom ou au nom passe-partout (souvent celles des gymnases et des campings) : écartées
       generique: /^(salle (de |d')?(musculation|muscu|sport|fitness|remise en forme|cardio)|musculation|fitness|gym|gymnase|espace (fitness|forme))$/i,
-      // yoga, arts martiaux, danse et équipements en plein air : écartés
-      exclure: (nom, tags) => /yoga|dojo|pilates|judo|karat|a[iï]kido|ju.?jitsu|taekwondo|ta[iï].?chi|qi.?gong|danse|dance|m[ée]ditation|ext[ée]rieur|plein air|street.?workout|calisthenics|city.?stade|parcours (sant[ée]|sportif)|^(centre|complexe|espace|plateau|terrain|aire|parc|stade) (sportif|multisports?|de sports?|des sports|de fitness)/i.test(nom || "")
+      // coachs, yoga, arts martiaux, danse et équipements en plein air : écartés
+      exclure: (nom, tags) => /coach|coaching|personal.?train|kin[ée]|ost[ée]o|yoga|dojo|pilates|judo|karat|a[iï]kido|ju.?jitsu|taekwondo|ta[iï].?chi|qi.?gong|danse|dance|m[ée]ditation|ext[ée]rieur|plein air|street.?workout|calisthenics|city.?stade|parcours (sant[ée]|sportif)|^(centre|complexe|espace|plateau|terrain|aire|parc|stade) (sportif|multisports?|de sports?|des sports|de fitness)/i.test(nom || "")
         || /^(yoga|martial_arts|judo|karate|aikido|taekwondo|dance|pilates|boules|soccer|tennis|basketball|multi)(;|$)/.test(tags.sport || "") && !/fitness|bodybuilding|crossfit|weightlifting/.test(tags.sport || "")
         || tags.indoor === "no" || tags.outdoor === "yes" || tags.covered === "no" },
     { id: "parc", nom: "Parc", emoji: "🌳", mots: ["parc", "balade", "promenade", "jardin", "pique-nique", "picnic"],
@@ -183,10 +183,10 @@ const adresseDe = (tags) => [[tags["addr:housenumber"], tags["addr:street"]].fil
 // les lieux de ce type les plus proches de « depuis » ({ lat, lng }), du plus proche au plus loin.
 // Overpass cherche toujours dans le rayon maximal : changer le curseur ne relance aucune recherche.
 // Résultats gardés une semaine sur l'appareil.
-const CLE_STOCKAGE = "missions-lieux-6";
+const CLE_STOCKAGE = "missions-lieux-7";
 const SEMAINE = 7 * 24 * 3600 * 1000;
 // ancienne version du cache, remplacée
-try { localStorage.removeItem("missions-lieux-3"); localStorage.removeItem("missions-lieux-4"); localStorage.removeItem("missions-lieux-5"); localStorage.removeItem("missions-prechargement-2"); } catch { }
+try { localStorage.removeItem("missions-lieux-3"); localStorage.removeItem("missions-lieux-4"); localStorage.removeItem("missions-lieux-5"); localStorage.removeItem("missions-lieux-6"); localStorage.removeItem("missions-prechargement-2"); } catch { }
 function lireStock() { try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch { return {}; } }
 function ecrireStock(cle, liste) {
     try {
