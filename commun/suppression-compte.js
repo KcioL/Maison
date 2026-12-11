@@ -60,11 +60,12 @@ async function toutSupprimer({ mien, partage }, progres) {
         for (const [nom, sous] of CONTENU[e.col]) await viderCollection(collection(e.ref, nom), sous || []);
         await deleteDoc(e.ref);
     }
-    // 3. mes exercices perso, mes "vus", ma fiche annuaire
+    // 3. mes exercices perso, mes "vus", mes appareils (notifications), ma fiche annuaire
     progres(`Derniers nettoyages… ${++n}/${total}`);
     const exos = await getDocs(query(collection(db, "exercicesPerso"), where("creePar", "==", compte.uid)));
     for (const d of exos.docs) await deleteDoc(d.ref);
     await deleteDoc(doc(db, "vus", compte.uid)).catch(() => {});
+    await viderCollection(collection(db, "notifs", compte.uid, "appareils")).catch(() => {});
     progres(`Derniers nettoyages… ${++n}/${total}`);
     if (compte.email) {
         const fiche = await getDoc(doc(db, "annuaire", compte.email)).catch(() => null);

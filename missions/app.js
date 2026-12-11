@@ -8,6 +8,7 @@ import {
 } from "../commun/firestore.js";
 import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, liensItineraire } from "./lieux.js";
 import { pluriel, RAYON_DEFAUT, surMiseAJour } from "./lieux.js";
+import { prevenir } from "../commun/notifications.js";
 import { creerCarte, epingle } from "./carte.js";
 import { vuAvant, surNouveautes } from "../commun/nouveautes.js";
 
@@ -464,13 +465,15 @@ function brancherFormulaire() {
         }
         const lieu = f.choixType === "aucun" ? null : f.choisi && f.choixType !== "carte" ? { ...f.choisi, choisi: true } : f.lieu;
         try {
-            await addDoc(refMissions(), {
+            const nouvelle = await addDoc(refMissions(), {
                 titre: titre.slice(0, 80), message: f.message.trim().slice(0, 300) || null,
                 de: compte.uid, pour: f.pour, statut: "active", recompense: Math.round(f.recompense),
                 lieu: lieu ? { nom: String(lieu.nom).slice(0, 120), lat: lieu.lat, lng: lieu.lng, adresse: (lieu.adresse || "").slice(0, 200) || null, type: lieu.type || null, ...(lieu.choisi ? { choisi: true } : {}) } : null,
                 creeLe: Date.now(), faiteLe: null
             });
             toast(f.pour === compte.uid ? "Mission ajoutée." : `Mission envoyée à ${nom(f.pour)} !`);
+            if (f.pour !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [f.pour], titre: `🎯 Nouvelle mission de ${nom(compte.uid)}`,
+                texte: `${titre.slice(0, 80)} · +${argent(Math.round(f.recompense))}${lieu?.choisi ? ` · ⭐ ${lieu.nom}` : ""}`, url: `#/missions/m/${nouvelle.id}`, tag: "mission-" + nouvelle.id });
             S.form = null;
             outils.aller("");
         } catch (err) { console.error(err); toast("Envoi impossible. Réessaie."); bouton.disabled = false; }
@@ -683,6 +686,7 @@ async function accomplir(m) {
         const xp = joueur(compte.uid).xp, avant = niveauDe(xp).n, apres = niveauDe(xp + m.recompense).n;
         await lot.commit();
         celebrer(m, apres > avant ? apres : null);
+        if (m.de !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [m.de], titre: `✅ ${nom(compte.uid)} a réussi sa mission`, texte: m.titre, url: `#/missions/m/${m.id}`, tag: "mission-" + m.id });
     } catch (e) { console.error(e); toast("Impossible de valider. Réessaie."); }
 }
 function celebrer(m, nouveauNiveau) {

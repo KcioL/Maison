@@ -48,6 +48,9 @@ commun/
   rappel.js           rappels d'agenda (.ics) ; SERVICE_RAPPELS = URL du Worker Cloudflare
   suppression-compte.js  suppression du compte et de son contenu (liste CONTENU par collection)
   logos/              <appli>-192.png et -32.png (style « kawaii », fond rond vert pâle)
+  notifications.js    notifications sur le téléphone : activer(), prevenir({ chemin, pour, titre, texte, url, tag }),
+                      regrouper() (changements rapprochés en une seule notification), verifierGarage(vid)
+sw.js                 service worker des notifications, à la racine (obligatoire pour couvrir tout le site) ; aucun cache
 cloudflare/rappel-worker.js   Worker Cloudflare (voir plus bas)
 <appli>/index.html  (redirige vers #/<appli>), vue.html, style.css (règles préfixées .vue-<appli>), app.js
 ```
@@ -132,12 +135,29 @@ Déployé à `https://rappel-maison.gardien64.workers.dev` (offre gratuite). Lo�
   - une réponse 200 qui n'est pas du JSON, ou un JSON avec une remarque « runtime error », compte comme un échec (ne pas garder une liste vide une semaine) ;
   - CORS limité à `https://kciol.github.io` et localhost.
   - Le cache `caches.default` ne marche pas sur une adresse workers.dev.
+- `/notifs/cle` (clé publique VAPID), `/notifs/test`, `/notifs/envoyer`, `/garage/verifier` : appelés par le site avec le jeton Firebase (`Authorization: Bearer`), vérifié par le Worker.
+- **Secret** `FIREBASE_COMPTE` : le fichier JSON du compte de service Firebase (Firestore en REST, sans les règles).
+- **Tâche programmée** (Cron) une fois par jour : `scheduled()` → `rappelsDuJour()` pour tous les véhicules.
+- Web Push fait à la main (chiffrement aes128gcm et signature VAPID avec WebCrypto), testé contre la bibliothèque `http_ece`.
 
-## Où on en était (10 décembre 2026)
+## Notifications (Web Push)
 
-- **Je venais d'envoyer** le nouveau Worker, avec `/lieux`, et le nouveau `missions/lieux.js`. **Il fallait vérifier**, avec Loïck, que le Worker est redéployé et que la recherche des salles de sport autour de chez lui donne bien plusieurs résultats avec leurs noms.
-  - Il habite à la campagne, près de Pau et Lons (Navailles-Angos), et règle le rayon sur 20 km.
-  - Si Overpass refuse aussi le Worker, il faudra une autre source : un autre miroir, ou une petite base de lieux enregistrée par le Worker.
+- **Côté site** : bouton dans « Mon compte » (`blocNotifications` dans `coquille.js`). Sur iPhone, seulement depuis l'icône de l'écran d'accueil (iOS 16.4 ou plus) ; sur Android, aussi dans Chrome.
+- Chaque appareil est enregistré dans `notifs/{uid}/appareils/{id}` (endpoint, p256dh, auth, appareil, creeLe), lisible seulement par son compte. Supprimé avec le compte.
+- **Envois** : on ne se prévient jamais soi-même ; le Worker vérifie que l'expéditeur est membre du document partagé.
+  - listes du dashboard : ajouts et articles cochés, regroupés (envoi après 60 s sans changement, ou en quittant la page), tag `liste-<id>` ;
+  - missions : nouvelle mission (à `pour`), mission réussie (à `de`) ;
+  - garage : après chaque nouveau kilométrage, `verifierGarage(vid)`.
+- **Garage, dans le Worker** (`verifierVehicule`) : à moins de 1 000 km de l'échéance, une notification à chaque palier de 100 km ; à date : 1 mois puis 1 semaine avant ; une fois dépassé : une par jour au plus. Suivi dans `systeme/garage-<vid>` (champ `etat` en JSON), remis à zéro quand l'entretien est refait.
+- `systeme/...` (clés VAPID créées par le Worker, suivi du garage) : aucune règle, donc illisible par le site ; seul le Worker y accède avec le compte de service.
+- **Plus tard** : l'ESP32 de la voiture enverra le kilométrage au Worker (adresse à créer, code secret par véhicule), qui appellera `verifierVehicule`.
+
+## Où on en était (11 décembre 2026)
+
+- Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
+- Lieu conseillé par celui qui donne la mission : en ligne et validé.
+- Notifications : écrites et testées avec des simulations (Worker contre de faux serveurs Google, site dans Playwright). À vérifier sur les vrais téléphones une fois le secret `FIREBASE_COMPTE` et la tâche programmée ajoutés dans Cloudflare.
+- Idée en attente : type de lieu « Kiné / ostéo » (et dentiste, opticien…) pour Missions.
 - Les autres fonctions de Missions (profils, boutique, niveaux, rayon, préchargement, itinéraire) ont été testées avec des simulations, pas avec les vrais serveurs.
 - **Remarques de l'audit de sécurité, non traitées** (Loïck n'a rien demandé) :
   - la clé OpenWeatherMap est visible dans `dashboard/app.js` (elle pourrait passer par le Worker) ;

@@ -601,6 +601,20 @@ service cloud.firestore {
       }
     }
 
+    // Notifications : les appareils de chaque compte (lus aussi par le Worker, avec son compte de service)
+    match /notifs/{uid}/appareils/{appareilId} {
+      allow read, delete: if connecte() && request.auth.uid == uid;
+      allow create, update: if connecte() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'appareil', 'creeLe'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.size() <= 1000
+        && request.resource.data.endpoint.matches('https://.*')
+        && request.resource.data.p256dh is string && request.resource.data.p256dh.size() <= 200
+        && request.resource.data.auth is string && request.resource.data.auth.size() <= 100
+        && request.resource.data.appareil is string && request.resource.data.appareil.size() <= 60
+        && request.resource.data.creeLe is int;
+    }
+    // systeme/... (clés des notifications, suivi des rappels du garage) : réservé au Worker, aucune règle
+
     // ------------------------------------------------------------------
     // COMPTES DE POTES
     // Chacun se connecte avec un compte email (Firebase Auth) : son uid

@@ -7,6 +7,7 @@ import { db } from "../commun/firebase.js";
 import { compte, nomDe } from "../commun/compte.js";
 import { ecouterMesPartages, creerPartage, ouvrirAcces, supprimerOuQuitter, renommerPartage } from "../commun/partage.js";
 import { esc, toast, ouvrirFeuille } from "../commun/ui.js";
+import { prevenir, regrouper } from "../commun/notifications.js";
 
 // Réglages de chaque sorte de liste
 const SORTES = {
@@ -49,6 +50,23 @@ function widgetListe(el) {
     let voulue = null;
 
     const liste = () => listes.find(l => l.id === id);
+    // prévient les autres membres de la liste (changements regroupés)
+    function signaler(changement) {
+        const l = liste();
+        if (!l || (l.memberIds || []).length < 2) return;
+        const lid = l.id;
+        regrouper("liste-" + lid, (d) => {
+            d.nom = l.name;
+            if (changement.ajout) (d.ajouts ||= []).push(changement.ajout);
+            if (changement.coche) d.coches = (d.coches || 0) + 1;
+        }, (d) => {
+            const morceaux = [];
+            if (d.ajouts?.length) morceaux.push(`a ajouté ${d.ajouts.slice(0, 8).join(", ")}${d.ajouts.length > 8 ? ` et ${d.ajouts.length - 8} autres` : ""}`);
+            if (d.coches) morceaux.push(`${type === "courses" ? "a pris" : "a fait"} ${d.coches} ${type === "courses" ? "article" : "chose"}${d.coches > 1 ? "s" : ""}`);
+            if (!morceaux.length) return;
+            prevenir({ chemin: "listes/" + lid, titre: `${type === "courses" ? "🛒" : "✅"} ${d.nom}`, texte: `${compte.nom} ${morceaux.join(" et ")}`, url: "#/dashboard", tag: "liste-" + lid });
+        });
+    }
     const articlesCol = () => collection(db, "listes", id, "articles");
 
     function majListes(nouvelles) {
@@ -154,12 +172,13 @@ function widgetListe(el) {
         const texte = champ.value.trim().slice(0, 200);
         if (!texte || !id) return;
         champ.value = "";
-        try { await addDoc(articlesCol(), { texte, coche: false, creeLe: Date.now(), creePar: compte.uid }); }
+        try { await addDoc(articlesCol(), { texte, coche: false, creeLe: Date.now(), creePar: compte.uid }); signaler({ ajout: texte }); }
         catch (err) { console.error(err); toast("Ajout impossible. Réessaie."); champ.value = texte; }
     });
     ul.addEventListener("change", e => {
         const li = e.target.closest(".liste-article"); if (!li) return;
         updateDoc(doc(articlesCol(), li.dataset.id), { coche: e.target.checked }).catch(() => toast("Modification impossible."));
+        if (e.target.checked) signaler({ coche: true });
     });
     el.addEventListener("click", async e => {
         const b = e.target.closest("button"); if (!b) return;

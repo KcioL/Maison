@@ -52,6 +52,7 @@ function ouvrirMonCompte() {
                 <span><b>Vérifie ton adresse e-mail</b> pour que les autres puissent te partager leurs listes, stocks et carnets, et pour choisir ton prénom.</span>
                 <span class="boutons"><button type="button" class="bouton petit" data-action="envoyer">Envoyer l'e-mail</button>
                 <button type="button" class="bouton petit" data-action="verifie">J'ai cliqué sur le lien</button></span></div>`}
+            <div class="notif-bloc" id="notif-bloc"></div>
             <hr class="separation">
             <div class="compte-actions"><button type="button" class="bouton danger petit" data-action="deconnexion">Se déconnecter</button>
             <button type="button" class="lien-bouton suppr-lien" data-action="supprimer-compte">Supprimer mon compte…</button></div>`;
@@ -73,6 +74,7 @@ function ouvrirMonCompte() {
             dessiner();
         });
         f.corps.querySelector('[data-action="deconnexion"]').addEventListener("click", deconnecter);
+        blocNotifications(f.corps.querySelector("#notif-bloc"));
         f.corps.querySelector('[data-action="supprimer-compte"]').addEventListener("click", async () => {
             f.fermer();
             const { ficheSupprimerCompte } = await import("./suppression-compte.js");
@@ -80,6 +82,34 @@ function ouvrirMonCompte() {
         });
     };
     dessiner();
+}
+
+// Notifications sur cet appareil (dans « Mon compte »)
+async function blocNotifications(bloc) {
+    const notifs = await import("./notifications.js");
+    const dessiner = async () => {
+        const e = await notifs.etat();
+        const titre = `<b>🔔 Notifications sur cet appareil</b>`;
+        bloc.innerHTML = e === "installer" ? `${titre}<span class="muet">Sur iPhone, ajoute d'abord le site à l'écran d'accueil : dans Safari, bouton Partager puis « Sur l'écran d'accueil ». Ouvre ensuite Maison depuis cette icône et reviens ici.</span>`
+            : e === "impossible" ? `${titre}<span class="muet">Ce navigateur ne permet pas les notifications.</span>`
+            : e === "refuse" ? `${titre}<span class="muet">Les notifications sont bloquées pour ce site. Autorise-les dans les réglages du téléphone (Notifications → Maison) ou du navigateur, puis reviens ici.</span>`
+            : e === "actif" ? `${titre}<span class="muet">Activées : listes de courses, missions et rappels du garage.</span>
+                <span class="boutons"><button type="button" class="bouton petit" data-notif="tester">Envoyer un test</button>
+                <button type="button" class="lien-bouton" data-notif="couper">Désactiver</button></span>`
+            : `${titre}<span class="muet">Sois prévenu des changements dans les listes de courses, des nouvelles missions et des entretiens du garage, même téléphone verrouillé.</span>
+                <span class="boutons"><button type="button" class="bouton petit" data-notif="activer">Activer les notifications</button></span>`;
+    };
+    bloc.addEventListener("click", async (ev) => {
+        const b = ev.target.closest("[data-notif]"); if (!b) return;
+        b.disabled = true;
+        try {
+            if (b.dataset.notif === "activer") toast(await notifs.activer() ? "Notifications activées ✔" : "Notifications non autorisées.");
+            else if (b.dataset.notif === "tester") { const r = await notifs.tester(); toast(r?.envoyes ? "Notification envoyée : regarde ton écran." : "Aucun appareil n'a reçu la notification."); }
+            else if (b.dataset.notif === "couper") { await notifs.desactiver(); toast("Notifications désactivées sur cet appareil."); }
+        } catch (err) { console.error(err); toast("Ça n'a pas marché. Réessaie plus tard."); }
+        await dessiner();
+    });
+    await dessiner();
 }
 
 // Barre des applis (capsule flottante)
@@ -389,6 +419,8 @@ function demarrerSite() {
 // Déjà connecté sur cet appareil : on affiche le site tout de suite
 if (probablementConnecte()) demarrerSite();
 surChangement(u => { if (u) nouveautes.demarrer(); else nouveautes.arreter(); });
+// abonnement aux notifications remis à jour à chaque connexion
+pret.then(u => { if (u) import("./notifications.js").then(n => n.demarrer()).catch(() => { }); });
 if (compte.uid) nouveautes.demarrer();
 pret.then(u => {
     if (!u) afficherConnexion();

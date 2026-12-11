@@ -1,4 +1,5 @@
 // GARAGE : carnet d'entretien des véhicules
+import { verifierGarage } from "../commun/notifications.js";
 import { db } from "../commun/firebase.js";
 import { compte } from "../commun/compte.js";
 import { selecteurPartage, ecouterAvecReessai } from "../commun/selecteur.js";
@@ -479,7 +480,8 @@ async function enregistrerFiche(modifs = {}, { attendre = false } = {}) {
             type: f.type, marque: f.marque || "", modele: f.modele || "", annee: f.annee ?? null, immat: f.immat || "",
             km: f.km ?? null, kmLe: f.kmLe || null, pneusAv: f.pneusAv ?? null, pneusAr: f.pneusAr ?? null,
             capacites: f.capacites, modifieLe: Date.now(), modifiePar: compte.uid
-        }).catch(e => { console.error(e); toast("Modification non enregistrée. Réessaie."); });
+        }).then(() => { if ("km" in modifs) verifierGarage(vid); })   // nouveau kilométrage : rappels des échéances
+            .catch(e => { console.error(e); toast("Modification non enregistrée. Réessaie."); });
     };
     if (attendre) { minuteurFiche = setTimeout(envoyer, 700); return; }
     return envoyer();
