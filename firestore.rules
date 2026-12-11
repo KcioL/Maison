@@ -504,9 +504,10 @@ service cloud.firestore {
 
       match /liste/{missionId} {
         function lieuValide(l) {
-          return l == null || (l is map && l.keys().hasOnly(['nom', 'lat', 'lng', 'adresse', 'type'])
+          return l == null || (l is map && l.keys().hasOnly(['nom', 'lat', 'lng', 'adresse', 'type', 'choisi'])
             && l.nom is string && l.nom.size() <= 120 && l.lat is number && l.lng is number
-            && texteMission(l.get('adresse', null), 200) && texteMission(l.get('type', null), 30));
+            && texteMission(l.get('adresse', null), 200) && texteMission(l.get('type', null), 30)
+            && l.get('choisi', false) is bool);
         }
         function missionValide(d) {
           return d.keys().hasAll(['titre', 'de', 'pour', 'statut', 'recompense', 'creeLe'])

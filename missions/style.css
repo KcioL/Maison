@@ -93,6 +93,9 @@
     content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px solid #ff4fa3; transform: rotate(45deg);
     animation: ms-radar 1.8s ease-out infinite;
 }
+/* lieu conseillé par celui qui donne la mission */
+.ms-epingle.conseille{ border-color: #ffd23f; box-shadow: 0 0 14px rgba(255, 210, 63, 0.95), 0 3px 8px rgba(0, 0, 0, 0.5); transform: rotate(-45deg) scale(1.15); }
+.ms-epingle.conseille::after{ border-color: #ffd23f; }
 @keyframes ms-radar{ from{ opacity: 0.9; inset: -4px; } to{ opacity: 0; inset: -20px; } }
 
 /* bulle de mission façon jeu */
@@ -275,6 +278,10 @@
     padding: 0.6rem 0.75rem; border-radius: 12px; border: 2px solid transparent; background: var(--field-bg); color: var(--text-main); font: inherit;
 }
 .vue-missions .ms-lieu-choix:hover{ border-color: #ff4fa3; }
+.vue-missions .ms-lieu-choix.conseille{ border-color: #ffd23f; box-shadow: 0 0 10px rgba(255, 210, 63, 0.45); }
+.vue-missions .ms-conseil{ font: 700 0.68rem/1.2 "Oswald", "Inter", sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #c79a00; }
+[data-theme="sombre"] .vue-missions .ms-conseil{ color: #ffd23f; }
+.vue-missions .ms-conseil-champ{ margin-top: 0.5rem; }
 .vue-missions .ms-lieu-emoji{ font-size: 1.3rem; }
 .vue-missions .ms-lieu-txt{ flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .vue-missions .ms-lieu-txt b{ overflow-wrap: anywhere; }

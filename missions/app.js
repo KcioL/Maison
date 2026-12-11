@@ -109,7 +109,7 @@ function carteMission(m, { court = false } = {}) {
     const pourMoi = m.pour === compte.uid;
     const t = typeParId(typeMission(m));
     const d = m.lieu && S.maison ? texteDistance(distance(S.maison, m.lieu)) : "";
-    const ou = t ? `📍 ${esc(pluriel(t.nom))} les plus proches · au choix` : m.lieu ? `📍 ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""}` : "";
+    const ou = m.lieu?.choisi ? `⭐ ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""} · ou ailleurs` : t ? `📍 ${esc(pluriel(t.nom))} les plus proches · au choix` : m.lieu ? `📍 ${esc(m.lieu.nom)}${d ? ` · ${d}` : ""}` : "";
     return `<a class="ms-mission ${m.statut}" href="${outils.lien(`m/${m.id}`)}">
         <span class="ms-mission-emoji" aria-hidden="true">${emojiDe(m)}</span>
         <span class="ms-mission-txt">
@@ -257,9 +257,17 @@ function prochesDe(typeId) {
         .finally(() => { if (S.carte) S.carte.cle = ""; apresChangement(); });
     return e;
 }
+// même endroit (un lieu peut être noté deux fois à quelques mètres)
+const memeLieu = (a, b) => !!a && !!b && distance(a, b) < 40;
+// les autres lieux du rayon, sans le lieu conseillé
+function autresLieux(m) {
+    const choisi = m.lieu?.choisi ? m.lieu : null;
+    return (prochesDe(typeMission(m))?.liste || []).filter(l => !memeLieu(l, choisi));
+}
 function lieuxMission(m) {
-    const p = prochesDe(typeMission(m));
-    if (p?.liste.length) return tousLieux.has(m.id) ? p.liste : p.liste.slice(0, PREMIERS);
+    const autres = autresLieux(m), voir = tousLieux.has(m.id) ? autres : autres.slice(0, PREMIERS);
+    if (m.lieu?.choisi) return [m.lieu, ...voir];
+    if (voir.length) return voir;
     return m.lieu ? [m.lieu] : [];
 }
 const attenteLieux = (m) => m.statut === "active" && prochesDe(typeMission(m))?.etat === "recherche";
@@ -269,13 +277,16 @@ function listeLieux(m, lieux) {
     if (p?.etat === "recherche" && !lieux.length) return `<p class="muet petit">Recherche des ${esc(pluriel(t.nom))} les plus proches…</p>`;
     if (p?.etat === "erreur" && !lieux.length) return `<p class="muet petit">⚠️ La recherche des lieux n'a pas marché. <button type="button" class="ms-lien" data-action="relancer-lieux">Réessayer</button></p>`;
     if (!lieux.length) return t ? `<p class="muet petit">Aucun lieu de ce type trouvé près de la maison.</p>` : "";
+    const choisi = !!m.lieu?.choisi, autres = autresLieux(m);
+    const conseil = m.de === compte.uid ? "Ton conseil" : `Conseillé par ${esc(nom(m.de))}`;
     return `<div class="ms-lieux">
         <p class="ms-lieux-titre">${lieux.length > 1 ? `Choisis où aller <span class="muet petit">(touche un point sur la carte ou ci-dessous)</span>` : "Où aller"}</p>
-        ${lieux.map((l, i) => `<button type="button" class="ms-lieu-choix" data-lieu="${i}">
+        ${choisi && lieux.length > 1 ? `<p class="muet petit">${m.pour === compte.uid ? `${esc(nom(m.de))} conseille le premier, mais tu peux aller ailleurs.` : `${esc(nom(m.pour))} verra ton conseil en premier, mais peut aller ailleurs.`}</p>` : ""}
+        ${lieux.map((l, i) => `<button type="button" class="ms-lieu-choix ${choisi && i === 0 ? "conseille" : ""}" data-lieu="${i}">
             <span class="ms-lieu-emoji">${typeParId(l.type)?.emoji || "📍"}</span>
-            <span class="ms-lieu-txt"><b>${esc(l.nom)}</b><span class="muet petit">${esc(l.adresse || "")}${l.adresse && S.maison ? " · " : ""}${S.maison ? `${texteDistance(distance(S.maison, l))} de la maison` : ""}</span></span>
+            <span class="ms-lieu-txt">${choisi && i === 0 ? `<span class="ms-conseil">⭐ ${conseil}</span>` : ""}<b>${esc(l.nom)}</b><span class="muet petit">${esc(l.adresse || "")}${l.adresse && S.maison ? " · " : ""}${S.maison ? `${texteDistance(distance(S.maison, l))} de la maison` : ""}</span></span>
             <span class="ms-lieu-go">🧭 Y aller</span></button>`).join("")}
-        ${p?.liste.length > PREMIERS ? `<button type="button" class="ms-lien" data-action="plus-lieux">${tousLieux.has(m.id) ? "Voir moins" : `Voir les ${p.liste.length - PREMIERS} autres ${esc(pluriel(t?.nom || "lieu"))} à moins de ${rayon()} km`}</button>` : ""}
+        ${autres.length > PREMIERS ? `<button type="button" class="ms-lien" data-action="plus-lieux">${tousLieux.has(m.id) ? "Voir moins" : `Voir les ${autres.length - PREMIERS} autres ${esc(pluriel(t?.nom || "lieu"))} à moins de ${rayon()} km`}</button>` : ""}
     </div>`;
 }
 function relancerLieux(m) {
@@ -296,7 +307,7 @@ function ficheItineraire(lieu) {
 // Nouvelle mission
 function nouveauFormulaire() {
     const pour = autres()[0] || compte.uid;
-    S.form = { pour, titre: "", message: "", choixType: "auto", type: null, lieu: null, candidats: [], etat: "", recompense: 100, recompenseTouchee: false, attente: null, demande: 0 };
+    S.form = { pour, titre: "", message: "", choixType: "auto", type: null, lieu: null, choisi: null, candidats: [], etat: "", recompense: 100, recompenseTouchee: false, attente: null, demande: 0 };
 }
 function rendreNouvelle(entete) {
     outils.titre("Nouvelle mission · Missions");
@@ -348,7 +359,12 @@ function majLieuFormulaire() {
         const n = f.candidats.length, autres = n - PREMIERS;
         html = `<div class="ms-lieu"><b>${t?.emoji || "📍"} ${n > 1 ? `${n} ${esc(pluriel(t?.nom || "lieu"))} à moins de ${rayon()} km` : esc(f.lieu.nom)}</b>
             <span class="muet petit">${f.candidats.slice(0, PREMIERS).map(c => `${esc(c.nom)} (${texteDistance(c.d)})`).join(" · ")}${autres > 0 ? ` · et ${autres} autre${autres > 1 ? "s" : ""} un peu plus loin` : ""}</span>
-            <span class="muet petit">Ils s'afficheront sur la carte : ${f.pour === compte.uid ? "tu choisiras" : `${esc(nom(f.pour))} choisira`} où aller.</span></div>`;
+            <span class="muet petit">${f.choisi ? `${f.pour === compte.uid ? "Tu verras" : `${esc(nom(f.pour))} verra`} ton conseil en premier, avec les autres autour.` : `Ils s'afficheront sur la carte : ${f.pour === compte.uid ? "tu choisiras" : `${esc(nom(f.pour))} choisira`} où aller.`}</span></div>
+            <label class="champ ms-conseil-champ"><span>Conseiller un lieu (facultatif)</span><select name="conseil">
+                <option value="">🎲 Pas de conseil, au choix</option>
+                ${f.candidats.map((c, i) => `<option value="${i}" ${memeLieu(c, f.choisi) ? "selected" : ""}>⭐ ${esc(c.nom)} · ${texteDistance(c.d)}</option>`).join("")}
+            </select></label>
+            <p class="muet petit">Tu peux aussi toucher un point sur la carte.</p>`;
     }
     boite.innerHTML = html;
     const voirCarte = !!S.maison && f.choixType !== "aucun" && (f.choixType === "carte" || !!f.lieu);
@@ -362,7 +378,7 @@ const lieuHtml = (l) => `<div class="ms-lieu"><b>${typeParId(l.type)?.emoji || "
 async function chercherLieu() {
     const f = S.form;
     const type = f.choixType === "auto" ? f.type : typeParId(f.choixType);
-    f.lieu = null; f.candidats = []; f.etat = "";
+    f.lieu = null; f.choisi = null; f.candidats = []; f.etat = "";
     if (!type || !S.maison) return majLieuFormulaire();
     if (!f.recompenseTouchee) majRecompense(type.recompense);
     f.etat = "recherche"; majLieuFormulaire();
@@ -409,8 +425,9 @@ function brancherFormulaire() {
     });
     form.addEventListener("change", (e) => {
         if (e.target.name === "pour") { f.pour = e.target.value; majLieuFormulaire(); }
+        if (e.target.name === "conseil") { f.choisi = e.target.value === "" ? null : f.candidats[+e.target.value] || null; majLieuFormulaire(); }
         if (e.target.name === "type") {
-            f.choixType = e.target.value; f.lieu = null; f.candidats = []; f.etat = "";
+            f.choixType = e.target.value; f.lieu = null; f.choisi = null; f.candidats = []; f.etat = "";
             if (f.choixType === "auto") f.type = deviner(f.titre);
             if (f.choixType === "carte" || f.choixType === "aucun") majLieuFormulaire(); else chercherLieu();
         }
@@ -420,6 +437,11 @@ function brancherFormulaire() {
         if (b.dataset.suggestion) { form.titre.value = f.titre = b.dataset.suggestion; clearTimeout(f.attente); if (f.choixType === "auto") { f.type = deviner(f.titre); chercherLieu(); } }
         else if (b.dataset.recompense) { f.recompenseTouchee = true; majRecompense(+b.dataset.recompense); }
         else if (b.dataset.action === "relancer") chercherLieu();
+        else if (b.dataset.conseil != null) {
+            const l = f.candidats[+b.dataset.conseil];
+            f.choisi = memeLieu(l, f.choisi) ? null : l || null;
+            S.carte?.carte?.closePopup(); majLieuFormulaire();
+        }
     });
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -440,12 +462,12 @@ function brancherFormulaire() {
                 if (!f.lieu && !await confirmer({ titre: "Aucun lieu trouvé", message: f.etat === "erreur" ? "La recherche du magasin n'a pas marché (connexion ?). Envoyer la mission sans point sur la carte ?" : "Pas de magasin de ce type trouvé près de la maison. Envoyer la mission sans point sur la carte ?", bouton: "Envoyer quand même" })) { bouton.disabled = false; return; }
             }
         }
-        const lieu = f.choixType === "aucun" ? null : f.lieu;
+        const lieu = f.choixType === "aucun" ? null : f.choisi && f.choixType !== "carte" ? { ...f.choisi, choisi: true } : f.lieu;
         try {
             await addDoc(refMissions(), {
                 titre: titre.slice(0, 80), message: f.message.trim().slice(0, 300) || null,
                 de: compte.uid, pour: f.pour, statut: "active", recompense: Math.round(f.recompense),
-                lieu: lieu ? { nom: String(lieu.nom).slice(0, 120), lat: lieu.lat, lng: lieu.lng, adresse: (lieu.adresse || "").slice(0, 200) || null, type: lieu.type || null } : null,
+                lieu: lieu ? { nom: String(lieu.nom).slice(0, 120), lat: lieu.lat, lng: lieu.lng, adresse: (lieu.adresse || "").slice(0, 200) || null, type: lieu.type || null, ...(lieu.choisi ? { choisi: true } : {}) } : null,
                 creeLe: Date.now(), faiteLe: null
             });
             toast(f.pour === compte.uid ? "Mission ajoutée." : `Mission envoyée à ${nom(f.pour)} !`);
@@ -480,7 +502,8 @@ function majCarte() {
     const points = [];
     S.points = [];
     const ajouter = (p, emoji, classe, popup) => {
-        const mk = L.marker([p.lat, p.lng], { icon: epingle(L, emoji, classe) }).addTo(calque);
+        // le lieu conseillé passe au-dessus des autres
+        const mk = L.marker([p.lat, p.lng], { icon: epingle(L, emoji, classe), zIndexOffset: classe.includes("conseille") ? 1000 : 0 }).addTo(calque);
         if (popup) mk.bindPopup(popup, { className: "ms-popup", maxWidth: 260 });
         points.push([p.lat, p.lng]);
         return mk;
@@ -495,27 +518,33 @@ function majCarte() {
             if (deja.has(k)) return;
             deja.add(k);
             const i = S.points.push(l) - 1;
-            ajouter(l, emojiDe(m), m.pour === compte.uid ? "pour-moi" : "",
+            ajouter(l, emojiDe(m), (m.pour === compte.uid ? "pour-moi" : "") + (l.choisi ? " conseille" : ""),
                 `<div class="ms-popup-mission">${estNouvelle(m) ? `<span class="ms-popup-ruban">Nouvelle mission</span>` : ""}
                 <div class="ms-popup-titre">${avatar(m.de)}<b>${esc(m.titre)}</b></div>
                 <span class="ms-popup-coeur">${m.pour === compte.uid && m.de === compte.uid ? "🎯 Mission perso" : m.pour === compte.uid ? `+💗 ${esc(nom(m.de))} appréciera ça` : `Pour ${esc(nom(m.pour))}`}</span>
                 ${m.message ? `<em>${esc(m.message)}</em>` : ""}
-                <span class="muet">📍 ${esc(l.nom)}${S.maison ? ` · ${texteDistance(distance(S.maison, l))}` : ""}</span>
+                <span class="muet">${l.choisi ? "⭐" : "📍"} ${esc(l.nom)}${S.maison ? ` · ${texteDistance(distance(S.maison, l))}` : ""}${l.choisi ? " · conseillé" : ""}</span>
                 <div class="ms-popup-actions"><button type="button" data-point="${i}">🧭 Y aller</button><a href="${outils.lien(`m/${m.id}`)}">Voir ›</a></div></div>`);
         }));
     } else if (S.vue === "mission") {
         const m = S.missions.find(x => x.id === S.ouvert);
         if (m) S.lieuxFiche.forEach(l => {
             const i = S.points.push(l) - 1;
-            ajouter(l, typeParId(l.type)?.emoji || emojiDe(m), m.pour === compte.uid ? "pour-moi" : "",
-                `<div class="ms-popup-mission"><b>${esc(l.nom)}</b>
+            ajouter(l, typeParId(l.type)?.emoji || emojiDe(m), (m.pour === compte.uid ? "pour-moi" : "") + (l.choisi ? " conseille" : ""),
+                `<div class="ms-popup-mission">${l.choisi ? `<span class="ms-popup-ruban">⭐ ${m.de === compte.uid ? "Ton conseil" : `Conseillé par ${esc(nom(m.de))}`}</span>` : ""}<b>${esc(l.nom)}</b>
                 ${l.adresse ? `<span class="muet">${esc(l.adresse)}</span>` : ""}
                 ${S.maison ? `<span class="muet">${texteDistance(distance(S.maison, l))} de la maison</span>` : ""}
                 <div class="ms-popup-actions"><button type="button" data-point="${i}">🧭 Y aller</button></div></div>`);
         });
     } else if (S.vue === "nouvelle" && S.form) {
-        const liste = S.form.choixType === "carte" ? (S.form.lieu ? [S.form.lieu] : []) : S.form.candidats;
-        liste.forEach(x => ajouter(x, typeParId(x.type)?.emoji || "📍", "pour-moi", `<b>${esc(x.nom)}</b>`));
+        const f = S.form;
+        if (f.choixType === "carte") { if (f.lieu) ajouter(f.lieu, "📍", "pour-moi", `<b>${esc(f.lieu.nom)}</b>`); }
+        else f.candidats.forEach((x, i) => {
+            const choisi = memeLieu(x, f.choisi);
+            ajouter(x, typeParId(x.type)?.emoji || "📍", choisi ? "pour-moi conseille" : "", `<div class="ms-popup-mission"><b>${esc(x.nom)}</b>
+                ${S.maison ? `<span class="muet">${texteDistance(distance(S.maison, x))} de la maison</span>` : ""}
+                <div class="ms-popup-actions"><button type="button" data-conseil="${i}">${choisi ? "Retirer le conseil" : "⭐ Conseiller ce lieu"}</button></div></div>`);
+        });
     }
     // recadrer seulement quand ce qu'on montre change
     const cle = S.vue + "|" + rayon() + "|" + points.map(p => p.join(",")).join(";");
@@ -816,6 +845,8 @@ export function demarrer(conteneur, outilsCoquille) {
         if (f && S.vue === "nouvelle" && f.choixType !== "carte" && f.choixType !== "aucun"
             && (f.choixType === "auto" ? f.type?.id : f.choixType) === typeId) {
             f.candidats = liste; f.lieu = liste[0] || null; f.etat = liste.length ? "" : "vide";
+            // le lieu conseillé reste dans la liste, même s'il n'est plus parmi les premiers
+            if (f.choisi && !liste.some(l => memeLieu(l, f.choisi))) f.candidats = [...liste, f.choisi];
             if (S.carte) S.carte.cle = "";
             majLieuFormulaire();
         }

@@ -87,6 +87,7 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
 
 - **Données**, sous `missions/{groupe}` :
   - `liste/{id}` : titre, message, de, pour, statut `active`/`faite`, recompense, lieu, creeLe, faiteLe.
+    - `lieu.choisi: true` : lieu conseillé par celui qui donne la mission (en surbrillance dorée, en premier, les autres lieux du rayon restent proposés). Sans `choisi`, c'est juste le plus proche.
   - `joueurs/{uid}` : argent, xp, faites. Chacun ne modifie que le sien, avec `increment()`. Les règles interdisent un argent négatif.
   - `profils/{uid}` : nom, photo en data URL 320 px. N'importe quel membre peut les modifier.
   - `boutique/{id}` : vraies récompenses (titre, prix, emoji, offertPar).
