@@ -15,8 +15,48 @@ function plier(l) {
     return out.join("\r\n");
 }
 
+// RECHERCHE DE LIEUX : relais vers Overpass (le site seul se fait souvent refuser)
+const SERVEURS_OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter"
+];
+const ORIGINES = ["https://kciol.github.io"];
+const origineAutorisee = (o) => ORIGINES.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || "");
+function enTetesCors(request) {
+    const o = request.headers.get("Origin");
+    return origineAutorisee(o) ? { "Access-Control-Allow-Origin": o, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" } : {};
+}
+async function lieux(request) {
+    const cors = enTetesCors(request);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const reponse = (corps, status, type = "text/plain; charset=utf-8") => new Response(corps, { status, headers: { ...cors, "Content-Type": type, "Cache-Control": "no-store" } });
+    if (!cors["Access-Control-Allow-Origin"]) return reponse("Origine non autorisée.", 403);
+    if (request.method !== "POST") return reponse("POST attendu.", 405);
+    const requete = (await request.text()).slice(0, 20000);
+    if (!requete.includes("[out:json]")) return reponse("Requête Overpass attendue.", 400);
+    const erreurs = [];
+    // un serveur après l'autre : le premier qui répond correctement gagne
+    for (const url of SERVEURS_OVERPASS) {
+        try {
+            const r = await fetch(url, {
+                method: "POST",
+                body: "data=" + encodeURIComponent(requete),
+                headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Maison-site-perso/1.0", "Accept": "application/json" },
+                signal: AbortSignal.timeout(55000)
+            });
+            const texte = await r.text();
+            if (r.ok && texte.trim().startsWith("{")) return reponse(texte, 200, "application/json; charset=utf-8");
+            erreurs.push(`${new URL(url).host} ${r.status}`);
+        } catch (e) { erreurs.push(`${new URL(url).host} ${e.name}`); }
+    }
+    return reponse("Overpass indisponible : " + erreurs.join(", "), 502);
+}
+
 export default {
     async fetch(request) {
+        if (new URL(request.url).pathname === "/lieux") return lieux(request);
         const p = new URL(request.url).searchParams;
         const debut = new Date(p.get("debut") || "");
         if (isNaN(debut)) return new Response("Il manque la date du rappel (debut).", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });

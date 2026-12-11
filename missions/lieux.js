@@ -1,4 +1,5 @@
 // Lieux : type de commerce d'après le titre de la mission, recherche du plus proche (OpenStreetMap)
+import { SERVICE_RAPPELS } from "../commun/rappel.js";
 
 // filtres OpenStreetMap (Overpass) pour chaque type
 export const TYPES = [
@@ -102,28 +103,38 @@ export function distance(a, b) {
 }
 export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString("fr-FR", { maximumFractionDigits: m < 10000 ? 2 : 1 })} km`;
 
-// Overpass ne sert plus que de secours : il est souvent saturé et peut mettre 15 s à répondre
-const OVERPASS = ["https://overpass-api.de/api/interpreter"];
+// Overpass : d'abord par le Worker (plusieurs serveurs, moins souvent refusé), puis en direct en secours
+const RELAIS = SERVICE_RAPPELS ? SERVICE_RAPPELS.replace(/\/+$/, "") + "/lieux" : null;
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 const memoire = new Map();
+
+async function appel(url, options, delai) {
+    const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), delai);
+    try {
+        const r = await fetch(url, { ...options, signal: arret.signal });
+        if (!r.ok) { const e = new Error("Overpass " + r.status); e.status = r.status; throw e; }
+        const texte = await r.text();
+        if (!texte.trim().startsWith("{")) throw new Error("Overpass : réponse inattendue");
+        return JSON.parse(texte).elements || [];
+    } finally { clearTimeout(minuteur); }
+}
 
 let overpassEnPause = 0;
 async function overpass(requete, delai = 12000) {
-    if (Date.now() < overpassEnPause) throw new Error("Overpass en pause");
     let derniere;
+    if (RELAIS) {
+        // text/plain : pas de requête préalable CORS ; le Worker essaie ses serveurs l'un après l'autre
+        try { return await appel(RELAIS, { method: "POST", body: requete, headers: { "Content-Type": "text/plain" } }, Math.max(delai, 90000)); }
+        catch (e) { derniere = e; console.warn("Overpass (Worker)", e.message); }
+    }
+    if (Date.now() < overpassEnPause) throw derniere || new Error("Overpass en pause");
     for (const url of OVERPASS) {
-        const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), delai);
-        try {
-            const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: arret.signal });
-            if (!r.ok) {
-                // 429 : trop de demandes ; 502/504 : serveur saturé
-                if ([429, 502, 503, 504].includes(r.status)) overpassEnPause = Date.now() + 3 * 60 * 1000;
-                throw new Error("Overpass " + r.status);
-            }
-            const texte = await r.text();
-            if (!texte.trim().startsWith("{")) throw new Error("Overpass : réponse inattendue");
-            return JSON.parse(texte).elements || [];
-        } catch (e) { derniere = e; console.warn("Overpass", url, e); }
-        finally { clearTimeout(minuteur); }
+        try { return await appel(url, { method: "POST", body: "data=" + encodeURIComponent(requete), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, delai); }
+        catch (e) {
+            derniere = e; console.warn("Overpass", url, e.message);
+            // 429 : trop de demandes ; 502/503/504 : serveur saturé
+            if ([429, 502, 503, 504].includes(e.status)) overpassEnPause = Date.now() + 3 * 60 * 1000;
+        }
     }
     throw derniere;
 }
