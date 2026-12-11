@@ -225,9 +225,11 @@ function rendreMission(entete) {
     if (lieux.length || attenteLieux(m)) placerCarte();
 }
 
-// Lieux d'une mission : les 5 commerces du bon type les plus proches de la maison ;
-// c'est celui qui fait la mission qui choisit où aller. Un point placé à la main reste seul.
+// Lieux d'une mission : les 5 commerces du bon type les plus proches de la maison (les autres du rayon
+// sur demande) ; c'est celui qui fait la mission qui choisit où aller. Un point placé à la main reste seul.
 const proches = {};
+const PREMIERS = 5, MAX_LIEUX = 20;
+const tousLieux = new Set();   // missions dont on montre tous les lieux du rayon
 const rayon = () => S.maison?.rayon || RAYON_DEFAUT;
 // curseur du rayon de recherche (gardé avec l'adresse de la maison, pour vous deux)
 const curseurRayon = () => `<div class="ms-rayon">
@@ -249,7 +251,7 @@ function prochesDe(typeId) {
     const k = `${typeId}|${S.maison.lat},${S.maison.lng}|${rayon()}`;
     if (proches[k]) return proches[k];
     const e = proches[k] = { etat: "recherche", liste: [] };
-    chercherProches(t, S.maison, 5)
+    chercherProches(t, S.maison, MAX_LIEUX)
         .then(l => { e.liste = l; e.etat = ""; })
         .catch(() => { e.etat = "erreur"; })
         .finally(() => { if (S.carte) S.carte.cle = ""; apresChangement(); });
@@ -257,7 +259,7 @@ function prochesDe(typeId) {
 }
 function lieuxMission(m) {
     const p = prochesDe(typeMission(m));
-    if (p?.liste.length) return p.liste;
+    if (p?.liste.length) return tousLieux.has(m.id) ? p.liste : p.liste.slice(0, PREMIERS);
     return m.lieu ? [m.lieu] : [];
 }
 const attenteLieux = (m) => m.statut === "active" && prochesDe(typeMission(m))?.etat === "recherche";
@@ -273,6 +275,7 @@ function listeLieux(m, lieux) {
             <span class="ms-lieu-emoji">${typeParId(l.type)?.emoji || "📍"}</span>
             <span class="ms-lieu-txt"><b>${esc(l.nom)}</b><span class="muet petit">${esc(l.adresse || "")}${l.adresse && S.maison ? " · " : ""}${S.maison ? `${texteDistance(distance(S.maison, l))} de la maison` : ""}</span></span>
             <span class="ms-lieu-go">🧭 Y aller</span></button>`).join("")}
+        ${p?.liste.length > PREMIERS ? `<button type="button" class="ms-lien" data-action="plus-lieux">${tousLieux.has(m.id) ? "Voir moins" : `Voir les ${p.liste.length - PREMIERS} autres ${esc(pluriel(t?.nom || "lieu"))} à moins de ${rayon()} km`}</button>` : ""}
     </div>`;
 }
 function relancerLieux(m) {
@@ -342,8 +345,9 @@ function majLieuFormulaire() {
     else if (f.etat === "vide") html = `<p class="muet petit">Aucun lieu de ce type trouvé près de la maison.</p>`;
     else if (f.lieu && f.choixType !== "carte") {
         const t = typeParId(f.lieu.type);
-        html = `<div class="ms-lieu"><b>${t?.emoji || "📍"} ${f.candidats.length > 1 ? `Les ${f.candidats.length} ${esc(pluriel(t?.nom || "lieu"))} les plus proches` : esc(f.lieu.nom)}</b>
-            <span class="muet petit">${f.candidats.map(c => `${esc(c.nom)} (${texteDistance(c.d)})`).join(" · ")}</span>
+        const n = f.candidats.length, autres = n - PREMIERS;
+        html = `<div class="ms-lieu"><b>${t?.emoji || "📍"} ${n > 1 ? `${n} ${esc(pluriel(t?.nom || "lieu"))} à moins de ${rayon()} km` : esc(f.lieu.nom)}</b>
+            <span class="muet petit">${f.candidats.slice(0, PREMIERS).map(c => `${esc(c.nom)} (${texteDistance(c.d)})`).join(" · ")}${autres > 0 ? ` · et ${autres} autre${autres > 1 ? "s" : ""} un peu plus loin` : ""}</span>
             <span class="muet petit">Ils s'afficheront sur la carte : ${f.pour === compte.uid ? "tu choisiras" : `${esc(nom(f.pour))} choisira`} où aller.</span></div>`;
     }
     boite.innerHTML = html;
@@ -365,7 +369,7 @@ async function chercherLieu() {
     const demande = ++f.demande;
     let fin; f.recherche = new Promise(r => fin = r);
     try {
-        const liste = await chercherProches(type, S.maison, 5);
+        const liste = await chercherProches(type, S.maison, MAX_LIEUX);
         if (demande !== f.demande || S.form !== f) return fin();
         f.candidats = liste; f.lieu = liste[0] || null; f.etat = liste.length ? "" : "vide";
     } catch (e) {
@@ -782,6 +786,7 @@ function brancher() {
         else if (b.dataset.point != null) { const l = S.points[+b.dataset.point]; if (l) ficheItineraire(l); }
         else if (b.dataset.lieu != null) { const l = S.lieuxFiche[+b.dataset.lieu]; if (l) ficheItineraire(l); }
         else if (action === "relancer-lieux" && m) relancerLieux(m);
+        else if (action === "plus-lieux" && m) { tousLieux.has(m.id) ? tousLieux.delete(m.id) : tousLieux.add(m.id); if (S.carte) S.carte.cle = ""; rendre(); }
         else if (action === "supprimer-mission" && m) supprimerMission(m);
     });
 }

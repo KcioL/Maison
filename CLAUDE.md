@@ -99,7 +99,7 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
   - CARTO a été abandonné : il demande désormais une clé.
 - **Lieux** (`missions/lieux.js`) :
   - Le type de lieu est deviné d'après le titre (`TYPES`, `deviner()`).
-  - Une mission affiche **les 5 lieux de ce type les plus proches de la maison, dans le rayon choisi** (curseur de 2 à 50 km, enregistré dans `reglages/maison.rayon`, cercle sur la carte). C'est celui qui fait la mission qui choisit où aller.
+  - Une mission affiche **les 5 lieux de ce type les plus proches de la maison, dans le rayon choisi**, et un bouton « Voir les N autres » (jusqu'à 20) (curseur de 2 à 50 km, enregistré dans `reglages/maison.rayon`, cercle sur la carte). C'est celui qui fait la mission qui choisit où aller.
   - « Y aller » propose Waze, Google Maps ou Plans (sur iOS).
   - Un point placé à la main (`type: null`) reste seul.
 - **Recherche des lieux** : c'est le point délicat.
