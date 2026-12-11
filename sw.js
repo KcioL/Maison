@@ -13,10 +13,7 @@ self.addEventListener("push", (e) => {
         badge: "commun/logos/maison-192.png",
         data: { url: d.url || "#/" }
     };
-    // titre vide : l'iPhone affiche déjà « from Maison » ; titre normal en secours
-    const titre = d.titre && d.titre !== "Maison" ? d.titre : "";
-    e.waitUntil(self.registration.showNotification(titre, options)
-        .catch(() => self.registration.showNotification(titre || "Maison", options)));
+    e.waitUntil(self.registration.showNotification(d.titre || "Maison", options));
 });
 
 // toucher la notification ouvre le site au bon endroit

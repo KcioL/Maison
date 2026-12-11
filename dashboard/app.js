@@ -64,7 +64,7 @@ function widgetListe(el) {
             if (d.ajouts?.length) morceaux.push(`a ajouté ${d.ajouts.slice(0, 8).join(", ")}${d.ajouts.length > 8 ? ` et ${d.ajouts.length - 8} autres` : ""}`);
             if (d.coches) morceaux.push(`${type === "courses" ? "a pris" : "a fait"} ${d.coches} ${type === "courses" ? "article" : "chose"}${d.coches > 1 ? "s" : ""}`);
             if (!morceaux.length) return;
-            prevenir({ chemin: "listes/" + lid, titre: "Maison", texte: `${d.nom} · ${compte.nom} ${morceaux.join(" et ")} ${type === "courses" ? "🛒" : "✅"}`, url: "#/dashboard", tag: "liste-" + lid });
+            prevenir({ chemin: "listes/" + lid, titre: d.nom, texte: `${compte.nom} ${morceaux.join(" et ")} ${type === "courses" ? "🛒" : "✅"}`, url: "#/dashboard", tag: "liste-" + lid });
         });
     }
     const articlesCol = () => collection(db, "listes", id, "articles");
