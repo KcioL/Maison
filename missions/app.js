@@ -228,7 +228,7 @@ function rendreMission(entete) {
 // Lieux d'une mission : les 5 commerces du bon type les plus proches de la maison (les autres du rayon
 // sur demande) ; c'est celui qui fait la mission qui choisit où aller. Un point placé à la main reste seul.
 const proches = {};
-const PREMIERS = 5, MAX_LIEUX = 20;
+const PREMIERS = 5, MAX_LIEUX = 30;
 const tousLieux = new Set();   // missions dont on montre tous les lieux du rayon
 const rayon = () => S.maison?.rayon || RAYON_DEFAUT;
 // curseur du rayon de recherche (gardé avec l'adresse de la maison, pour vous deux)

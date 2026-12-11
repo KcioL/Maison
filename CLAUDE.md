@@ -99,7 +99,7 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
   - CARTO a été abandonné : il demande désormais une clé.
 - **Lieux** (`missions/lieux.js`) :
   - Le type de lieu est deviné d'après le titre (`TYPES`, `deviner()`).
-  - Une mission affiche **les 5 lieux de ce type les plus proches de la maison, dans le rayon choisi**, et un bouton « Voir les N autres » (jusqu'à 20) (curseur de 2 à 50 km, enregistré dans `reglages/maison.rayon`, cercle sur la carte). C'est celui qui fait la mission qui choisit où aller.
+  - Une mission affiche **les 5 lieux de ce type les plus proches de la maison, dans le rayon choisi**, et un bouton « Voir les N autres » (jusqu'à 30) (curseur de 2 à 50 km, enregistré dans `reglages/maison.rayon`, cercle sur la carte). C'est celui qui fait la mission qui choisit où aller.
   - « Y aller » propose Waze, Google Maps ou Plans (sur iOS).
   - Un point placé à la main (`type: null`) reste seul.
 - **Recherche des lieux** : c'est le point délicat.
@@ -113,8 +113,8 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
     - pause de 3 minutes après une erreur 502, 503, 504 ou 429 en direct.
   - Les résultats de Nominatim s'affichent d'abord. Quand Overpass répond, `surMiseAJour()` remplace la liste à l'écran.
   - Overpass cherche toujours dans le rayon maximal (50 km) : bouger le curseur ne relance aucune recherche, la liste est filtrée sur place.
-  - Cache dans localStorage `missions-lieux-5` pendant 7 jours, clé `type|lat|lng|50`, les 40 lieux les plus proches.
-  - Salles de sport : celles sans nom ou au nom passe-partout (« Salle de musculation », « Gymnase »…) sont écartées (`generique` dans `TYPES`).
+  - Cache dans localStorage `missions-lieux-6` pendant 7 jours, clé `type|lat|lng|50`, les 40 lieux les plus proches.
+  - Salles de sport : celles sans nom ou au nom passe-partout (« Salle de musculation », « Gymnase »…) sont écartées (`generique` dans `TYPES`), ainsi que le yoga, les arts martiaux, la danse et les équipements en plein air (`exclure`).
   - **Préchargement** (`missions/prechargement.js`, lancé par la coquille 4 s après la connexion) :
     - Overpass uniquement, par paquets de 3 types, 4 s entre deux paquets, enregistrement au fur et à mesure ;
     - une fois par jour si le préchargement est allé au bout, sinon nouvel essai une heure plus tard ;
