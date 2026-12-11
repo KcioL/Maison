@@ -7,7 +7,7 @@ import {
     collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs, writeBatch, query, orderBy, increment
 } from "../commun/firestore.js";
 import { TYPES, typeParId, deviner, distance, texteDistance, chercherProches, chercherAdresse, adresseDuPoint, liensItineraire } from "./lieux.js";
-import { pluriel, RAYON_DEFAUT, prechargerTout, surMiseAJour } from "./lieux.js";
+import { pluriel, RAYON_DEFAUT, surMiseAJour } from "./lieux.js";
 import { creerCarte, epingle } from "./carte.js";
 import { vuAvant, surNouveautes } from "../commun/nouveautes.js";
 
@@ -239,8 +239,6 @@ async function changerRayon(km) {
     S.maison = { ...S.maison, rayon: km };
     if (S.carte) S.carte.cle = "";
     if (S.vue === "nouvelle" && S.form) chercherLieu(); else rendre();
-    // les autres types de lieux se cherchent en arrière-plan pour ce nouveau rayon
-    setTimeout(() => { if (S.maison?.rayon === km) prechargerTout(S.maison); }, 3000);
     try { await setDoc(refMaison(), { rayon: km, modifieLe: Date.now(), modifiePar: compte.uid }, { merge: true }); }
     catch (e) { console.error(e); toast("Le rayon n'a pas pu être enregistré. Réessaie."); }
 }

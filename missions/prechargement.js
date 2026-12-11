@@ -5,7 +5,7 @@ import { ecouterMesPartages } from "../commun/partage.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { prechargerTout } from "./lieux.js";
 
-const CLE = "missions-prechargement-2";
+const CLE = "missions-prechargement-3";
 const JOUR = 24 * 3600 * 1000, HEURE = 3600 * 1000;
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE) || "{}"); } catch { return {}; } };
 const noter = (k, fini) => { try { const v = lire(); v[k] = { le: Date.now(), fini: !!fini }; localStorage.setItem(CLE, JSON.stringify(v)); } catch { } };
@@ -27,7 +27,7 @@ export function demarrer() {
                     const snap = await getDoc(doc(db, "missions", g.id, "reglages", "maison")).catch(() => null);
                     const m = snap?.exists() ? snap.data() : null;
                     if (!m) continue;
-                    const k = `${m.lat.toFixed(4)},${m.lng.toFixed(4)},${m.rayon || 8}`;
+                    const k = `${m.lat.toFixed(4)},${m.lng.toFixed(4)}`;
                     // fini : une fois par jour suffit ; interrompu (serveur saturé) : on réessaie une heure plus tard
                     const v = lire()[k];
                     if (vus.has(k) || (v && Date.now() - v.le < (v.fini ? JOUR : HEURE))) continue;
