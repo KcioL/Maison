@@ -16,11 +16,10 @@ function plier(l) {
 }
 
 // RECHERCHE DE LIEUX : relais vers Overpass (le site seul se fait souvent refuser)
+// par groupes : les serveurs d'un groupe sont interrogés en même temps, le premier qui répond gagne
 const SERVEURS_OVERPASS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter"
+    ["https://overpass.openstreetmap.fr/api/interpreter", "https://overpass-api.de/api/interpreter"],
+    ["https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 ];
 const ORIGINES = ["https://kciol.github.io"];
 const origineAutorisee = (o) => ORIGINES.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || "");
@@ -37,19 +36,32 @@ async function lieux(request) {
     const requete = (await request.text()).slice(0, 20000);
     if (!requete.includes("[out:json]")) return reponse("Requête Overpass attendue.", 400);
     const erreurs = [];
-    // un serveur après l'autre : le premier qui répond correctement gagne
-    for (const url of SERVEURS_OVERPASS) {
+    for (const groupe of SERVEURS_OVERPASS) {
+        const arrets = groupe.map(() => new AbortController());
+        const essais = groupe.map(async (url, i) => {
+            const minuteur = setTimeout(() => arrets[i].abort(), 40000);
+            try {
+                const r = await fetch(url, {
+                    method: "POST",
+                    body: "data=" + encodeURIComponent(requete),
+                    headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Maison-site-perso/1.0", "Accept": "application/json" },
+                    signal: arrets[i].signal
+                });
+                const texte = await r.text();
+                // certains serveurs répondent 200 avec une page d'erreur : seul un JSON compte
+                // (ou un JSON avec une remarque « runtime error » : réponse incomplète)
+                if (r.ok && texte.trim().startsWith("{") && !/"remark"\s*:\s*"[^"]*error/i.test(texte)) return texte;
+                throw new Error(`${new URL(url).host} ${r.status}`);
+            } catch (e) {
+                const msg = e.message.startsWith(new URL(url).host) ? e.message : `${new URL(url).host} ${e.name}`;
+                erreurs.push(msg); throw e;
+            } finally { clearTimeout(minuteur); }
+        });
         try {
-            const r = await fetch(url, {
-                method: "POST",
-                body: "data=" + encodeURIComponent(requete),
-                headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Maison-site-perso/1.0", "Accept": "application/json" },
-                signal: AbortSignal.timeout(55000)
-            });
-            const texte = await r.text();
-            if (r.ok && texte.trim().startsWith("{")) return reponse(texte, 200, "application/json; charset=utf-8");
-            erreurs.push(`${new URL(url).host} ${r.status}`);
-        } catch (e) { erreurs.push(`${new URL(url).host} ${e.name}`); }
+            const texte = await Promise.any(essais);
+            arrets.forEach(a => a.abort());
+            return reponse(texte, 200, "application/json; charset=utf-8");
+        } catch { }
     }
     return reponse("Overpass indisponible : " + erreurs.join(", "), 502);
 }

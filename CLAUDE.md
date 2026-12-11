@@ -126,7 +126,8 @@ Déployé à `https://rappel-maison.gardien64.workers.dev` (offre gratuite). Lo�
 
 - `/` : fabrique un rappel d'agenda `.ics`. Sur iPhone, un fichier .ics créé par la page elle-même ne s'ouvre pas, d'où ce service.
 - `/lieux` (POST, corps = requête Overpass QL) :
-  - relais vers 4 serveurs Overpass, avec un User-Agent correct et 55 s d'attente par serveur ;
+  - relais vers 5 serveurs Overpass en deux groupes (d'abord openstreetmap.fr et overpass-api.de, puis kumi.systems, private.coffee et mail.ru) ; dans un groupe, tous en même temps, le premier JSON valide gagne ; 40 s d'attente par groupe ;
+  - une réponse 200 qui n'est pas du JSON, ou un JSON avec une remarque « runtime error », compte comme un échec (ne pas garder une liste vide une semaine) ;
   - CORS limité à `https://kciol.github.io` et localhost.
   - Le cache `caches.default` ne marche pas sur une adresse workers.dev.
 

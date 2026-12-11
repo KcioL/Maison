@@ -105,7 +105,7 @@ export const texteDistance = (m) => m < 1000 ? `${Math.max(10, Math.round(m / 10
 
 // Overpass : d'abord par le Worker (plusieurs serveurs, moins souvent refusé), puis en direct en secours
 const RELAIS = SERVICE_RAPPELS ? SERVICE_RAPPELS.replace(/\/+$/, "") + "/lieux" : null;
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+const OVERPASS = ["https://overpass.openstreetmap.fr/api/interpreter", "https://overpass-api.de/api/interpreter"];
 const memoire = new Map();
 
 async function appel(url, options, delai) {
@@ -117,7 +117,10 @@ async function appel(url, options, delai) {
         const extrait = texte.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
         if (!r.ok) { const e = new Error(`Overpass ${r.status} : ${extrait}`); e.status = r.status; throw e; }
         if (!texte.trim().startsWith("{")) throw new Error("Overpass : réponse inattendue : " + extrait);
-        return JSON.parse(texte).elements || [];
+        const json = JSON.parse(texte);
+        // réponse incomplète (délai dépassé, base en panne) : ne pas la garder comme « aucun lieu »
+        if (/error/i.test(json.remark || "")) throw new Error("Overpass : " + json.remark.slice(0, 200));
+        return json.elements || [];
     } finally { clearTimeout(minuteur); }
 }
 
@@ -126,7 +129,7 @@ async function overpass(requete, delai = 12000) {
     let derniere;
     if (RELAIS) {
         // text/plain : pas de requête préalable CORS ; le Worker essaie ses serveurs l'un après l'autre
-        try { return await appel(RELAIS, { method: "POST", body: requete, headers: { "Content-Type": "text/plain" } }, Math.max(delai, 90000)); }
+        try { return await appel(RELAIS, { method: "POST", body: requete, headers: { "Content-Type": "text/plain" } }, Math.max(delai, 100000)); }
         catch (e) { derniere = e; console.warn("Overpass (Worker)", e.message); }
     }
     if (Date.now() < overpassEnPause) throw derniere || new Error("Overpass en pause");
