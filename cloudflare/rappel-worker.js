@@ -242,7 +242,7 @@ async function notifs(request, env, chemin) {
         if (!uid) return json({ erreur: "connexion" }, 401, cors);
         const d = await request.json().catch(() => ({}));
         const message = { titre: court(d.titre, 80) || "Maison", texte: court(d.texte, 300), url: court(d.url, 200) || "#/", tag: court(d.tag, 80) || undefined };
-        if (chemin === "/notifs/test") return json({ envoyes: await envoyerA(env, uid, { titre: "🔔 Notifications activées", texte: "Tu seras prévenu ici.", url: "#/" }) }, 200, cors);
+        if (chemin === "/notifs/test") return json({ envoyes: await envoyerA(env, uid, { titre: "Maison", texte: "🔔 Notifications activées. Tu seras prévenu ici.", url: "#/" }) }, 200, cors);
         if (chemin === "/notifs/envoyer") {
             if (!PARTAGES.test(d.chemin || "")) return json({ erreur: "chemin" }, 400, cors);
             const partage = await lireDoc(env, d.chemin);
@@ -311,7 +311,7 @@ async function verifierVehicule(env, vid, vehicule) {
     for (const id of Object.keys(etat)) if (!entretiens.some(e => e.id === id)) delete etat[id];
     if (JSON.stringify(etat) !== avant) await ecrireDoc(env, "systeme/garage-" + vid, { etat: JSON.stringify(etat), modifieLe: Date.now() });
     if (!lignes.length) return 0;
-    const message = { titre: `🚗 ${vehicule.name || "Garage"}${fiche.km != null ? ` · ${kmTexte(fiche.km)}` : ""}`, texte: lignes.join("\n"), url: "#/garage", tag: "garage-" + vid };
+    const message = { titre: "Maison", texte: [`🚗 ${vehicule.name || "Garage"}${fiche.km != null ? ` · ${kmTexte(fiche.km)}` : ""}`, ...lignes].join("\n"), url: "#/garage", tag: "garage-" + vid };
     let n = 0; for (const u of vehicule.memberIds) n += await envoyerA(env, u, message);
     return n;
 }

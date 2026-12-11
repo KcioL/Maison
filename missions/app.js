@@ -472,8 +472,8 @@ function brancherFormulaire() {
                 creeLe: Date.now(), faiteLe: null
             });
             toast(f.pour === compte.uid ? "Mission ajoutée." : `Mission envoyée à ${nom(f.pour)} !`);
-            if (f.pour !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [f.pour], titre: `🎯 Nouvelle mission de ${nom(compte.uid)}`,
-                texte: `${titre.slice(0, 80)} · +${argent(Math.round(f.recompense))}${lieu?.choisi ? ` · ⭐ ${lieu.nom}` : ""}`, url: `#/missions/m/${nouvelle.id}`, tag: "mission-" + nouvelle.id });
+            if (f.pour !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [f.pour], titre: "Maison",
+                texte: `🎯 Nouvelle mission de ${nom(compte.uid)} : ${titre.slice(0, 80)} · +${argent(Math.round(f.recompense))}${lieu?.choisi ? ` · ⭐ ${lieu.nom}` : ""}`, url: `#/missions/m/${nouvelle.id}`, tag: "mission-" + nouvelle.id });
             S.form = null;
             outils.aller("");
         } catch (err) { console.error(err); toast("Envoi impossible. Réessaie."); bouton.disabled = false; }
@@ -686,7 +686,7 @@ async function accomplir(m) {
         const xp = joueur(compte.uid).xp, avant = niveauDe(xp).n, apres = niveauDe(xp + m.recompense).n;
         await lot.commit();
         celebrer(m, apres > avant ? apres : null);
-        if (m.de !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [m.de], titre: `✅ ${nom(compte.uid)} a réussi sa mission`, texte: m.titre, url: `#/missions/m/${m.id}`, tag: "mission-" + m.id });
+        if (m.de !== compte.uid) prevenir({ chemin: "missions/" + S.gid, pour: [m.de], titre: "Maison", texte: `✅ ${nom(compte.uid)} a réussi sa mission : ${m.titre}`, url: `#/missions/m/${m.id}`, tag: "mission-" + m.id });
     } catch (e) { console.error(e); toast("Impossible de valider. Réessaie."); }
 }
 function celebrer(m, nouveauNiveau) {
