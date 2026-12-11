@@ -5,14 +5,18 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (e) => {
     let d = {};
     try { d = e.data ? e.data.json() : {}; } catch { d = { texte: e.data ? e.data.text() : "" }; }
-    e.waitUntil(self.registration.showNotification(d.titre || "Maison", {
+    const options = {
         body: d.texte || "",
         tag: d.tag || undefined,
         renotify: !!d.tag,
         icon: "commun/logos/maison-192.png",
         badge: "commun/logos/maison-192.png",
         data: { url: d.url || "#/" }
-    }));
+    };
+    // titre vide : l'iPhone affiche déjà « from Maison » ; titre normal en secours
+    const titre = d.titre && d.titre !== "Maison" ? d.titre : "";
+    e.waitUntil(self.registration.showNotification(titre, options)
+        .catch(() => self.registration.showNotification(titre || "Maison", options)));
 });
 
 // toucher la notification ouvre le site au bon endroit
