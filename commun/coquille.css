@@ -281,6 +281,7 @@ body.non-connecte .dock, body.non-connecte .puce-compte { display: none; }
 .notif-bloc { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.8rem; padding: 0.7rem 0.8rem; border-radius: 12px; background: var(--field-bg); border: 1px solid var(--line-soft); }
 .notif-bloc:empty { display: none; }
 .notif-bloc .muet { color: var(--text-muted); font-size: 0.9rem; }
+.notif-bloc .notif-erreur { font-size: 0.85rem; color: #d1495b; overflow-wrap: anywhere; }
 .notif-bloc .boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.2rem; }
 .compte-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .suppr-lien { color: #d1495b; font-size: 0.85rem; }

@@ -9,11 +9,17 @@ export const estIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (nav
 export const installe = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 export const possible = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
-let enregistrement = null;
+let enregistrement = null, erreurTravailleur = "";
 function travailleur() {
     if (!possible()) return Promise.resolve(null);
-    if (!enregistrement) enregistrement = navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(e => { console.warn("Notifications", e); return null; });
+    if (!enregistrement) enregistrement = navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready)
+        .catch(e => { console.warn("Notifications", e); erreurTravailleur = e.message || e.name; enregistrement = null; return null; });
     return enregistrement;
+}
+// chaque étape dit ce qui a échoué (affiché à l'écran, pour comprendre sur le téléphone)
+async function etape(nom, fn) {
+    try { return await fn(); }
+    catch (e) { throw new Error(`${nom} : ${e.message || e.name || e}`); }
 }
 
 // identifiant stable d'un abonnement (pour ne pas l'enregistrer deux fois)
@@ -47,14 +53,18 @@ export async function activer() {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return false;
     const sw = await travailleur();
-    if (!sw) throw new Error("Service indisponible");
-    let abo = await sw.pushManager.getSubscription();
+    if (!sw) throw new Error("service du site : " + (erreurTravailleur || "indisponible"));
+    let abo = await etape("abonnement existant", () => sw.pushManager.getSubscription());
     if (!abo) {
-        const r = await fetch(SERVICE + "/notifs/cle");
-        const { cle } = await r.json();
-        abo = await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(cle) });
+        const cle = await etape("clé du serveur", async () => {
+            const r = await fetch(SERVICE + "/notifs/cle");
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.cle) throw new Error(d.erreur || "réponse " + r.status);
+            return d.cle;
+        });
+        abo = await etape("abonnement", () => sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(cle) }));
     }
-    await garder(abo);
+    await etape("enregistrement", () => garder(abo));
     return true;
 }
 
@@ -74,8 +84,9 @@ async function appeler(chemin, corps) {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + jeton },
         body: JSON.stringify(corps)
     });
-    if (!r.ok) throw new Error("Notifications " + r.status);
-    return r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erreur || "réponse " + r.status);
+    return d;
 }
 export const tester = () => appeler("/notifs/test", {});
 

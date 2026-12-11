@@ -87,6 +87,7 @@ function ouvrirMonCompte() {
 // Notifications sur cet appareil (dans « Mon compte »)
 async function blocNotifications(bloc) {
     const notifs = await import("./notifications.js");
+    let erreur = "";
     const dessiner = async () => {
         const e = await notifs.etat();
         const titre = `<b>🔔 Notifications sur cet appareil</b>`;
@@ -98,15 +99,16 @@ async function blocNotifications(bloc) {
                 <button type="button" class="lien-bouton" data-notif="couper">Désactiver</button></span>`
             : `${titre}<span class="muet">Sois prévenu des changements dans les listes de courses, des nouvelles missions et des entretiens du garage, même téléphone verrouillé.</span>
                 <span class="boutons"><button type="button" class="bouton petit" data-notif="activer">Activer les notifications</button></span>`;
+        if (erreur) bloc.insertAdjacentHTML("beforeend", `<span class="notif-erreur">⚠️ ${esc(erreur)}</span>`);
     };
     bloc.addEventListener("click", async (ev) => {
         const b = ev.target.closest("[data-notif]"); if (!b) return;
-        b.disabled = true;
+        b.disabled = true; erreur = "";
         try {
             if (b.dataset.notif === "activer") toast(await notifs.activer() ? "Notifications activées ✔" : "Notifications non autorisées.");
             else if (b.dataset.notif === "tester") { const r = await notifs.tester(); toast(r?.envoyes ? "Notification envoyée : regarde ton écran." : "Aucun appareil n'a reçu la notification."); }
             else if (b.dataset.notif === "couper") { await notifs.desactiver(); toast("Notifications désactivées sur cet appareil."); }
-        } catch (err) { console.error(err); toast("Ça n'a pas marché. Réessaie plus tard."); }
+        } catch (err) { console.error(err); erreur = String(err.message || err).slice(0, 300); toast("Ça n'a pas marché : le détail est affiché dans le cadre."); }
         await dessiner();
     });
     await dessiner();
