@@ -60,7 +60,9 @@ export const TYPES = [
     { id: "livres", nom: "Librairie", emoji: "📚", mots: ["livre", "librairie", "bd", "manga", "roman"],
       filtres: ['nwr["shop"="books"]'], recompense: 100 },
     { id: "sport", nom: "Salle de sport", emoji: "🏋️", mots: ["salle de sport", "muscu", "seance", "séance", "fitness"],
-      filtres: ['nwr["leisure"="fitness_centre"]', 'nwr["amenity"="gym"]', 'nwr["leisure"="sports_centre"]["sport"~"fitness|bodybuilding|crossfit|weightlifting"]'], recompense: 150 },
+      filtres: ['nwr["leisure"="fitness_centre"]', 'nwr["amenity"="gym"]', 'nwr["leisure"="sports_centre"]["sport"~"fitness|bodybuilding|crossfit|weightlifting"]'], recompense: 150,
+      // salles sans nom ou au nom passe-partout (souvent celles des gymnases et des campings) : écartées
+      generique: /^(salle (de |d')?(musculation|muscu|sport|fitness|remise en forme|cardio)|musculation|fitness|gym|gymnase|espace (fitness|forme))$/i },
     { id: "parc", nom: "Parc", emoji: "🌳", mots: ["parc", "balade", "promenade", "jardin", "pique-nique", "picnic"],
       filtres: ['nwr["leisure"="park"]["name"]'], recompense: 100 },
     { id: "marche", nom: "Marché", emoji: "🧺", mots: ["marche", "marché"],
@@ -177,10 +179,10 @@ const adresseDe = (tags) => [[tags["addr:housenumber"], tags["addr:street"]].fil
 // les lieux de ce type les plus proches de « depuis » ({ lat, lng }), du plus proche au plus loin.
 // Overpass cherche toujours dans le rayon maximal : changer le curseur ne relance aucune recherche.
 // Résultats gardés une semaine sur l'appareil.
-const CLE_STOCKAGE = "missions-lieux-4";
+const CLE_STOCKAGE = "missions-lieux-5";
 const SEMAINE = 7 * 24 * 3600 * 1000;
 // ancienne version du cache, remplacée
-try { localStorage.removeItem("missions-lieux-3"); localStorage.removeItem("missions-prechargement-2"); } catch { }
+try { localStorage.removeItem("missions-lieux-3"); localStorage.removeItem("missions-lieux-4"); localStorage.removeItem("missions-prechargement-2"); } catch { }
 function lireStock() { try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch { return {}; } }
 function ecrireStock(cle, liste) {
     try {
@@ -264,10 +266,13 @@ function ranger(liste, nombre, depuis, km = rayonDe(depuis)) {
     return garde.slice(0, nombre);
 }
 
+// un lieu sans vrai nom, pour les types où il y en a trop
+const sansVraiNom = (type, nom) => !!type.generique && (!nom || type.generique.test(nom.trim()));
 const versLieu = (e, type, depuis) => {
     const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon;
     if (lat == null || lng == null) return null;
     const tags = e.tags || {};
+    if (sansVraiNom(type, tags.name || tags.brand)) return null;
     return { nom: tags.name || tags.brand || type.nom, lat, lng, adresse: adresseDe(tags), type: type.id, d: distance(depuis, { lat, lng }) };
 };
 
@@ -294,7 +299,7 @@ async function parNominatim(type, depuis, { fond = false } = {}) {
         for (const [i, q] of requetes.entries()) {
             const r = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=50&accept-language=fr&bounded=1&viewbox=${boite}&q=${encodeURIComponent(q)}`, { fond });
             if (!r.ok) throw new Error("Nominatim " + r.status);
-            tout = tout.concat((await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category) && bonType(x)).map(x => {
+            tout = tout.concat((await r.json()).filter(x => !PAS_UN_LIEU.includes(x.category) && bonType(x) && !sansVraiNom(type, x.name)).map(x => {
                 const a = x.address || {}, lat = +x.lat, lng = +x.lon;
                 const rue = [a.house_number, a.road].filter(Boolean).join(" ");
                 return { nom: x.name || type.nom, lat, lng, adresse: [rue, a.city || a.town || a.village].filter(Boolean).join(", "), type: type.id, d: distance(depuis, { lat, lng }) };

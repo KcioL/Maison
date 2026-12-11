@@ -113,7 +113,8 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
     - pause de 3 minutes après une erreur 502, 503, 504 ou 429 en direct.
   - Les résultats de Nominatim s'affichent d'abord. Quand Overpass répond, `surMiseAJour()` remplace la liste à l'écran.
   - Overpass cherche toujours dans le rayon maximal (50 km) : bouger le curseur ne relance aucune recherche, la liste est filtrée sur place.
-  - Cache dans localStorage `missions-lieux-4` pendant 7 jours, clé `type|lat|lng|50`, les 40 lieux les plus proches.
+  - Cache dans localStorage `missions-lieux-5` pendant 7 jours, clé `type|lat|lng|50`, les 40 lieux les plus proches.
+  - Salles de sport : celles sans nom ou au nom passe-partout (« Salle de musculation », « Gymnase »…) sont écartées (`generique` dans `TYPES`).
   - **Préchargement** (`missions/prechargement.js`, lancé par la coquille 4 s après la connexion) :
     - Overpass uniquement, par paquets de 3 types, 4 s entre deux paquets, enregistrement au fur et à mesure ;
     - une fois par jour si le préchargement est allé au bout, sinon nouvel essai une heure plus tard ;
