@@ -168,7 +168,7 @@ async function qui(request) {
     const bon = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cle, deB64u(s), texteVersOctets(h + "." + c));
     const maintenant = Date.now() / 1000;
     if (!bon || infos.aud !== PROJET || infos.iss !== "https://securetoken.google.com/" + PROJET || infos.exp < maintenant || !infos.sub) return null;
-    return infos.sub;
+    return { uid: infos.sub, boitier: infos.firebase?.sign_in_provider === "anonymous" };
 }
 
 // Clés VAPID : créées une seule fois par le Worker et gardées dans Firestore (systeme/vapid, illisible par le site)
@@ -238,8 +238,10 @@ async function notifs(request, env, chemin) {
     if (!cors["Access-Control-Allow-Origin"]) return json({ erreur: "origine" }, 403, cors);
     try {
         if (chemin === "/notifs/cle") return json({ cle: (await clesVapid(env)).public }, 200, cors);
-        const uid = await qui(request);
-        if (!uid) return json({ erreur: "connexion" }, 401, cors);
+        const qu = await qui(request);
+        // les comptes anonymes sont ceux des boîtiers GPS : ils passent par /boitier/km
+        if (!qu || qu.boitier) return json({ erreur: "connexion" }, 401, cors);
+        const uid = qu.uid;
         const d = await request.json().catch(() => ({}));
         const message = { titre: court(d.titre, 80) || "Maison", texte: court(d.texte, 300), url: court(d.url, 200) || "#/", tag: court(d.tag, 80) || undefined };
         if (chemin === "/notifs/test") return json({ envoyes: await envoyerA(env, uid, { titre: "Notifications activées", texte: "Tu seras prévenu ici. 🔔", url: "#/" }) }, 200, cors);
@@ -260,6 +262,20 @@ async function notifs(request, env, chemin) {
         }
         return json({ erreur: "inconnu" }, 404, cors);
     } catch (e) { console.error(e); return json({ erreur: e.message }, 500, cors); }
+}
+
+// Boîtier GPS du garage, après un envoi de km (pas de navigateur, donc pas d'Origin)
+async function boitierKm(request, env) {
+    try {
+        if (request.method !== "POST") return json({ erreur: "methode" }, 405);
+        const qu = await qui(request);
+        if (!qu?.boitier) return json({ erreur: "connexion" }, 401);
+        const d = await request.json().catch(() => ({}));
+        const v = court(d.vehicule, 60);
+        const vehicule = /^[A-Za-z0-9_-]+$/.test(v) ? await lireDoc(env, "vehicules/" + v) : null;
+        if (!vehicule?.memberIds?.includes(qu.uid)) return json({ erreur: "membre" }, 403);
+        return json({ envoyes: await verifierVehicule(env, v, vehicule) }, 200);
+    } catch (e) { console.error(e); return json({ erreur: e.message }, 500); }
 }
 
 // GARAGE : paliers de 100 km avant l'échéance, rappels à date, puis une fois par jour une fois dépassée
@@ -327,6 +343,7 @@ export default {
     async fetch(request, env) {
         const chemin = new URL(request.url).pathname;
         if (chemin === "/lieux") return lieux(request);
+        if (chemin === "/boitier/km") return boitierKm(request, env);
         if (chemin.startsWith("/notifs/") || chemin.startsWith("/garage/")) return notifs(request, env, chemin);
         const p = new URL(request.url).searchParams;
         const debut = new Date(p.get("debut") || "");

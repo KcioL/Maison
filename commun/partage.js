@@ -101,7 +101,8 @@ export function ouvrirAcces({ collection: nomCollection, id, quoi = "ceci", supp
         if (!donnees) { corps.innerHTML = `<p class="muet">Chargement…</p>`; return; }
         const proprio = estProprietaire(donnees);
         feuille.titre(`Qui a accès à « ${donnees.name} »`);
-        const membres = Object.entries(donnees.members || {})
+        // les boîtiers GPS du garage se gèrent dans l'appli Garage
+        const membres = Object.entries(donnees.members || {}).filter(([, email]) => email !== "boitier-gps")
             .sort(([a], [b]) => (a === donnees.ownerId ? -1 : b === donnees.ownerId ? 1 : 0));
         corps.innerHTML = `
             <div class="personnes">${membres.map(([uid, email]) => {

@@ -15,7 +15,7 @@ const CONTENU = {
     programmes: [["seances"]],
     abonnements: [["lignes"]],
     foyers: [["donnees"]],
-    vehicules: [["donnees"], ["entretiens"], ["historique"]],
+    vehicules: [["donnees"], ["entretiens"], ["historique"], ["boitiers"]],
     menus: [["repas"]],
     meubles: [["articles", [["photos"]]]],
     missions: [["liste"], ["joueurs"], ["profils"], ["boutique"], ["bons"], ["reglages"]]
@@ -39,7 +39,7 @@ async function inventaire() {
     for (const col of Object.keys(CONTENU)) {
         const snap = await getDocs(query(collection(db, col), where("memberIds", "array-contains", compte.uid)));
         snap.forEach(d => {
-            const e = { col, id: d.id, ref: d.ref, name: d.data().name, ownerId: d.data().ownerId, memberIds: d.data().memberIds || [] };
+            const e = { col, id: d.id, ref: d.ref, name: d.data().name, ownerId: d.data().ownerId, memberIds: d.data().memberIds || [], personnes: (d.data().memberIds || []).filter(u => d.data().members?.[u] !== "boitier-gps").length };
             (e.ownerId === compte.uid ? mien : partage).push(e);
         });
     }
@@ -82,8 +82,8 @@ export async function ficheSupprimerCompte() {
     let inv;
     try { inv = await inventaire(); }
     catch (e) { console.error(e); f.corps.innerHTML = `<p>Impossible de préparer la suppression (connexion ?). Réessaie dans un moment.</p>`; return; }
-    const avecAutres = inv.mien.filter(e => e.memberIds.length > 1);
-    const ligne = (e) => `<li>${esc(e.name)} <small>(${NOMS[e.col]}${e.memberIds.length > 1 ? `, partagé avec ${e.memberIds.length - 1} personne${e.memberIds.length > 2 ? "s" : ""}` : ""})</small></li>`;
+    const avecAutres = inv.mien.filter(e => e.personnes > 1);
+    const ligne = (e) => `<li>${esc(e.name)} <small>(${NOMS[e.col]}${e.personnes > 1 ? `, partagé avec ${e.personnes - 1} personne${e.personnes > 2 ? "s" : ""}` : ""})</small></li>`;
     f.corps.innerHTML = `<form class="suppr-compte" autocomplete="off">
         <p><b>C'est définitif.</b> Seront supprimés :</p>
         <ul class="suppr-liste">

@@ -206,6 +206,14 @@
 .feuille .ga-puce-lie.coche{ background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
 .feuille .ga-creer{ display: flex; flex-direction: column; gap: 0.5rem; background: var(--field-bg); border-radius: 12px; padding: 0.7rem 0.8rem; }
 
+/* Boîtier GPS */
+.vue-garage .ga-boitiers{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.vue-garage .ga-boitier{ display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.vue-garage .ga-boitier > div{ display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.feuille .ga-appairage .ga-etapes{ margin: 0 0 0.4rem; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.feuille .ga-appairage .ga-code{ margin: 0.4rem 0; text-align: center; font-size: 2.2rem; font-weight: 700; letter-spacing: 0.35em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; user-select: all; }
+.feuille .ga-appairage .ga-attente{ text-align: center; }
+
 /* Rappel dans l'agenda */
 .vue-garage .ga-rappel{ font-size: 0.85rem; font-weight: 700; color: var(--accent); }
 .vue-garage .ga-icone.a-rappeler{ background: color-mix(in srgb, var(--accent) 16%, var(--field-bg)); }

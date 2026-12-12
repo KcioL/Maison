@@ -4,7 +4,13 @@ service cloud.firestore {
 
     // SITE "MAISON" (dashboard, stock, recettes)
 
-    function connecte() { return request.auth != null; }
+    // compte e-mail ; les comptes anonymes sont ceux des boîtiers GPS du garage
+    function connecte() {
+      return request.auth != null && request.auth.token.firebase.get('sign_in_provider', '') != 'anonymous';
+    }
+    function boitier() {
+      return request.auth != null && request.auth.token.firebase.get('sign_in_provider', '') == 'anonymous';
+    }
 
     function partageValide(d, champs) {
       return d.keys().hasAll(champs) && d.keys().hasOnly(champs.concat(['activite']))
@@ -335,6 +341,17 @@ service cloud.firestore {
       function dateOuNull(v) { return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
       function texteOuNull(v, n) { return v == null || (v is string && v.size() <= n); }
       function kmOuNull(v) { return v == null || (v is int && v >= 0 && v <= 5000000); }
+      // boîtier GPS associé à ce véhicule (compte anonyme ajouté aux membres par le propriétaire)
+      function cheminVehicule() { return /databases/$(database)/documents/vehicules/$(vehiculeId); }
+      function cheminFiche() { return /databases/$(database)/documents/vehicules/$(vehiculeId)/donnees/fiche; }
+      function cheminBoitier(id) { return /databases/$(database)/documents/vehicules/$(vehiculeId)/boitiers/$(id); }
+      function boitierDuVehicule() {
+        return boitier() && request.auth.uid in get(cheminVehicule()).data.memberIds;
+      }
+      function proprietaireVehicule() {
+        return connecte() && get(cheminVehicule()).data.ownerId == request.auth.uid;
+      }
+      function kmDe(d) { return (d.get('km', null) is int) ? d.km : 0; }
       allow read: if lirePartage();
       allow create: if creerPartage(champsVehicule());
       allow update: if modifierPartage(champsVehicule());
@@ -365,8 +382,54 @@ service cloud.firestore {
             && d.modifieLe is int
             && d.modifiePar == request.auth.uid;
         }
-        allow read, delete: if membreVehicule();
-        allow create, update: if membreVehicule() && (ficheValide(request.resource.data) || photoValide(request.resource.data));
+        // le boîtier ne fait qu'augmenter le compteur (3000 km au plus d'un coup), dans la même
+        // écriture que sa propre fiche (seq + 1) : un envoi rejoué n'est jamais compté deux fois
+        function ficheParBoitier() {
+          return boitierDuVehicule() && docId == 'fiche'
+            && ficheValide(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['km', 'kmLe', 'modifieLe', 'modifiePar'])
+            && resource.data.km is int
+            && request.resource.data.km > resource.data.km
+            && request.resource.data.km <= resource.data.km + 3000
+            && getAfter(cheminBoitier(request.auth.uid)).data.seq == get(cheminBoitier(request.auth.uid)).data.seq + 1;
+        }
+        allow read: if membreVehicule() || (boitierDuVehicule() && docId == 'fiche');
+        allow delete: if membreVehicule();
+        allow create: if membreVehicule() && (ficheValide(request.resource.data) || photoValide(request.resource.data));
+        allow update: if (membreVehicule() && (ficheValide(request.resource.data) || photoValide(request.resource.data)))
+          || ficheParBoitier();
+      }
+
+      // boîtiers GPS du véhicule : nom, seq (dernier envoi), km (total ajouté), creeLe, derniereMaj, version
+      match /boitiers/{boitierId} {
+        function boitierValide(d) {
+          return d.keys().hasAll(['nom', 'seq', 'km', 'creeLe', 'derniereMaj', 'version'])
+            && d.keys().hasOnly(['nom', 'seq', 'km', 'creeLe', 'derniereMaj', 'version'])
+            && d.nom is string && d.nom.size() > 0 && d.nom.size() <= 40
+            && d.seq is int && d.seq >= 0
+            && d.km is int && d.km >= 0
+            && d.creeLe is int
+            && (d.derniereMaj == null || d.derniereMaj is int)
+            && d.version is int;
+        }
+        allow read: if membreVehicule() || (boitierDuVehicule() && request.auth.uid == boitierId);
+        // créé par le propriétaire, une fois le boîtier ajouté aux membres
+        allow create: if proprietaireVehicule()
+          && boitierValide(request.resource.data)
+          && request.resource.data.seq == 0 && request.resource.data.km == 0
+          && boitierId in get(cheminVehicule()).data.memberIds;
+        allow update: if boitierValide(request.resource.data)
+          && request.resource.data.creeLe == resource.data.creeLe
+          && (
+            // un membre le renomme
+            (membreVehicule() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nom']))
+            // le boîtier : envoi suivant, avec exactement les km ajoutés au compteur
+            || (boitierDuVehicule() && request.auth.uid == boitierId
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seq', 'km', 'derniereMaj', 'version'])
+              && request.resource.data.seq == resource.data.seq + 1
+              && request.resource.data.km - resource.data.km == kmDe(getAfter(cheminFiche()).data) - kmDe(get(cheminFiche()).data))
+          );
+        allow delete: if membreVehicule();
       }
 
       match /entretiens/{entretienId} {
@@ -614,6 +677,39 @@ service cloud.firestore {
         && request.resource.data.creeLe is int;
     }
     // systeme/... (clés des notifications, suivi des rappels du garage) : réservé au Worker, aucune règle
+
+    // Association d'un boîtier GPS : le propriétaire crée un code (30 min au plus),
+    // le boîtier y inscrit son uid, puis le site l'ajoute aux membres et efface le code
+    match /appairages/{code} {
+      function appairageValide(d) {
+        return d.keys().hasAll(['vehiculeId', 'ownerId', 'creeLe', 'expire', 'boitierUid'])
+          && d.keys().hasOnly(['vehiculeId', 'ownerId', 'creeLe', 'expire', 'boitierUid'])
+          && d.vehiculeId is string && d.ownerId is string
+          && d.creeLe is int && d.expire is int
+          && (d.boitierUid == null || d.boitierUid is string);
+      }
+      allow get: if request.auth != null;
+      allow list: if connecte() && resource.data.ownerId == request.auth.uid;
+      allow create: if connecte()
+        && code.matches('^[A-Z0-9]{6}$')
+        && appairageValide(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.boitierUid == null
+        && request.resource.data.expire <= request.time.toMillis() + 1800000
+        && get(/databases/$(database)/documents/vehicules/$(request.resource.data.vehiculeId)).data.ownerId == request.auth.uid;
+      allow update: if boitier()
+        && resource.data.boitierUid == null
+        && request.time.toMillis() < resource.data.expire
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['boitierUid'])
+        && request.resource.data.boitierUid == request.auth.uid;
+      allow delete: if connecte() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Mise à jour des boîtiers par Wi-Fi : config/boitier { version, url }, modifié à la main dans la console
+    match /config/{docId} {
+      allow get: if request.auth != null && docId == 'boitier';
+      allow list, write: if false;
+    }
 
     // ------------------------------------------------------------------
     // COMPTES DE POTES

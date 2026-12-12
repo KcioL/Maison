@@ -135,6 +135,7 @@ Déployé à `https://rappel-maison.gardien64.workers.dev` (offre gratuite). Lo�
   - une réponse 200 qui n'est pas du JSON, ou un JSON avec une remarque « runtime error », compte comme un échec (ne pas garder une liste vide une semaine) ;
   - CORS limité à `https://kciol.github.io` et localhost.
   - Le cache `caches.default` ne marche pas sur une adresse workers.dev.
+- `/boitier/km` (POST `{vehicule}`) : appelé par le boîtier GPS après un envoi de km, avec son jeton anonyme ; vérifie qu'il est membre du véhicule puis lance `verifierVehicule`. Les comptes anonymes sont refusés sur `/notifs/...` et `/garage/...`.
 - `/notifs/cle` (clé publique VAPID), `/notifs/test`, `/notifs/envoyer`, `/garage/verifier` : appelés par le site avec le jeton Firebase (`Authorization: Bearer`), vérifié par le Worker.
 - **Secret** `FIREBASE_COMPTE` : le fichier JSON du compte de service Firebase (Firestore en REST, sans les règles).
 - **Tâche programmée** (Cron) une fois par jour : `scheduled()` → `rappelsDuJour()` pour tous les véhicules.
@@ -150,9 +151,23 @@ Déployé à `https://rappel-maison.gardien64.workers.dev` (offre gratuite). Lo�
   - garage : après chaque nouveau kilométrage, `verifierGarage(vid)`.
 - **Garage, dans le Worker** (`verifierVehicule`) : à moins de 1 000 km de l'échéance, une notification à chaque palier de 100 km ; à date : 1 mois puis 1 semaine avant ; une fois dépassé : une par jour au plus. Suivi dans `systeme/garage-<vid>` (champ `etat` en JSON), remis à zéro quand l'entretien est refait.
 - `systeme/...` (clés VAPID créées par le Worker, suivi du garage) : aucune règle, donc illisible par le site ; seul le Worker y accède avec le compte de service.
-- **Plus tard** : l'ESP32 de la voiture enverra le kilométrage au Worker (adresse à créer, code secret par véhicule), qui appellera `verifierVehicule`.
 
-## Où on en était (11 décembre 2026)
+## Boîtier GPS kilométrage
+
+Le programme Arduino (`boitier_km/` : `boitier_km.ino`, `config.h`, `partitions.csv`) n'est pas dans le dépôt : Loïck le garde chez lui. Il appelle le Worker (`WORKER_URL` dans `config.h`, route `/boitier/km`).
+
+Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) compte les km au GPS et les ajoute au compteur du Garage en Wi-Fi. Il n'envoie jamais de position.
+
+- **Compte** : chaque boîtier crée son propre compte Firebase **anonyme** (à activer dans Firebase → Authentication). Dans les règles, `connecte()` exclut les comptes anonymes et `boitier()` les désigne.
+- **Association** : Garage → Fiche → « Boîtier GPS » → code de 6 caractères dans `appairages/{code}` (15 min). Le boîtier y écrit son uid depuis son portail Wi-Fi `Kilometrage-XXXX` ; le site l'ajoute alors à `memberIds` avec `members[uid] = "boitier-gps"`, crée `vehicules/{id}/boitiers/{uid}` et efface le code (repris au chargement si la page a été fermée).
+- **Envoi** : un seul commit Firestore qui augmente `seq` de la fiche du boîtier et `km` de la fiche du véhicule (précondition `updateTime`) ; les règles exigent `seq + 1`, km strictement croissant, +3000 au plus. Puis `POST /boitier/km` au Worker pour les rappels d'entretien.
+- Les membres `boitier-gps` sont cachés du panneau « Partager » et ne comptent pas comme des personnes dans la suppression de compte.
+- **Arduino** : core esp32 3.x, carte XIAO_ESP32C6, USB CDC On Boot activé, Partition Scheme « Huge APP » ; bibliothèques TinyGPSPlus, WiFiManager (tzapu), ArduinoJson 7. Compilé ici à 1,30 Mo avec le core 3.3.5. Réglages dans `config.h`.
+- Mise à jour par Wi-Fi : document `config/boitier` {version, url}, modifié à la main dans la console.
+
+## Où on en était (12 décembre 2026)
+
+- Boîtier GPS : code du site, règles et Worker dans le dépôt, programme envoyé à Loïck. Boîtier n°1 (voiture) soudé ; programme pas encore téléversé ni testé sur la carte.
 
 - Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
 - Lieu conseillé par celui qui donne la mission : en ligne et validé.
