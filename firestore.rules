@@ -4,13 +4,7 @@ service cloud.firestore {
 
     // SITE "MAISON" (dashboard, stock, recettes)
 
-    // compte e-mail ; les comptes anonymes sont ceux des boîtiers GPS du garage
-    function connecte() {
-      return request.auth != null && request.auth.token.firebase.get('sign_in_provider', '') != 'anonymous';
-    }
-    function boitier() {
-      return request.auth != null && request.auth.token.firebase.get('sign_in_provider', '') == 'anonymous';
-    }
+    function connecte() { return request.auth != null; }
 
     function partageValide(d, champs) {
       return d.keys().hasAll(champs) && d.keys().hasOnly(champs.concat(['activite']))
@@ -335,23 +329,14 @@ service cloud.firestore {
     // Garage : véhicules partagés (carnet d'entretien)
     match /vehicules/{vehiculeId} {
       function champsVehicule() { return ['name', 'ownerId', 'memberIds', 'members', 'createdAt']; }
+      // les comptes anonymes sont ceux des boîtiers GPS : ils n'ont que les droits prévus plus bas
       function membreVehicule() {
-        return connecte() && request.auth.uid in get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.memberIds;
+        return connecte() && request.auth.token.firebase.sign_in_provider != 'anonymous'
+          && request.auth.uid in get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.memberIds;
       }
       function dateOuNull(v) { return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
       function texteOuNull(v, n) { return v == null || (v is string && v.size() <= n); }
       function kmOuNull(v) { return v == null || (v is int && v >= 0 && v <= 5000000); }
-      // boîtier GPS associé à ce véhicule (compte anonyme ajouté aux membres par le propriétaire)
-      function cheminVehicule() { return /databases/$(database)/documents/vehicules/$(vehiculeId); }
-      function cheminFiche() { return /databases/$(database)/documents/vehicules/$(vehiculeId)/donnees/fiche; }
-      function cheminBoitier(id) { return /databases/$(database)/documents/vehicules/$(vehiculeId)/boitiers/$(id); }
-      function boitierDuVehicule() {
-        return boitier() && request.auth.uid in get(cheminVehicule()).data.memberIds;
-      }
-      function proprietaireVehicule() {
-        return connecte() && get(cheminVehicule()).data.ownerId == request.auth.uid;
-      }
-      function kmDe(d) { return (d.get('km', null) is int) ? d.km : 0; }
       allow read: if lirePartage();
       allow create: if creerPartage(champsVehicule());
       allow update: if modifierPartage(champsVehicule());
@@ -382,26 +367,38 @@ service cloud.firestore {
             && d.modifieLe is int
             && d.modifiePar == request.auth.uid;
         }
+        // boîtier GPS associé au véhicule (compte anonyme ajouté aux membres par le propriétaire)
+        function boitierFiche() {
+          return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'
+            && request.auth.uid in get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.memberIds;
+        }
         // le boîtier ne fait qu'augmenter le compteur (3000 km au plus d'un coup), dans la même
         // écriture que sa propre fiche (seq + 1) : un envoi rejoué n'est jamais compté deux fois
         function ficheParBoitier() {
-          return boitierDuVehicule() && docId == 'fiche'
-            && ficheValide(request.resource.data)
+          return boitierFiche()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['km', 'kmLe', 'modifieLe', 'modifiePar'])
             && resource.data.km is int
             && request.resource.data.km > resource.data.km
             && request.resource.data.km <= resource.data.km + 3000
-            && getAfter(cheminBoitier(request.auth.uid)).data.seq == get(cheminBoitier(request.auth.uid)).data.seq + 1;
+            && getAfter(/databases/$(database)/documents/vehicules/$(vehiculeId)/boitiers/$(request.auth.uid)).data.seq
+              == get(/databases/$(database)/documents/vehicules/$(vehiculeId)/boitiers/$(request.auth.uid)).data.seq + 1;
         }
-        allow read: if membreVehicule() || (boitierDuVehicule() && docId == 'fiche');
+        allow read: if membreVehicule() || (docId == 'fiche' && boitierFiche());
         allow delete: if membreVehicule();
         allow create: if membreVehicule() && (ficheValide(request.resource.data) || photoValide(request.resource.data));
-        allow update: if (membreVehicule() && (ficheValide(request.resource.data) || photoValide(request.resource.data)))
-          || ficheParBoitier();
+        allow update: if (membreVehicule() && photoValide(request.resource.data))
+          || (ficheValide(request.resource.data) && (membreVehicule() || ficheParBoitier()));
       }
 
       // boîtiers GPS du véhicule : nom, seq (dernier envoi), km (total ajouté), creeLe, derniereMaj, version
       match /boitiers/{boitierId} {
+        // le boîtier lui-même (compte anonyme, membre du véhicule)
+        function ceBoitier() {
+          return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'
+            && request.auth.uid == boitierId
+            && boitierId in get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.memberIds;
+        }
+        function kmFiche(d) { return (d.get('km', null) is int) ? d.km : 0; }
         function boitierValide(d) {
           return d.keys().hasAll(['nom', 'seq', 'km', 'creeLe', 'derniereMaj', 'version'])
             && d.keys().hasOnly(['nom', 'seq', 'km', 'creeLe', 'derniereMaj', 'version'])
@@ -412,22 +409,25 @@ service cloud.firestore {
             && (d.derniereMaj == null || d.derniereMaj is int)
             && d.version is int;
         }
-        allow read: if membreVehicule() || (boitierDuVehicule() && request.auth.uid == boitierId);
+        allow read: if membreVehicule() || ceBoitier();
         // créé par le propriétaire, une fois le boîtier ajouté aux membres
-        allow create: if proprietaireVehicule()
+        allow create: if connecte()
+          && get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.ownerId == request.auth.uid
+          && boitierId in get(/databases/$(database)/documents/vehicules/$(vehiculeId)).data.memberIds
           && boitierValide(request.resource.data)
-          && request.resource.data.seq == 0 && request.resource.data.km == 0
-          && boitierId in get(cheminVehicule()).data.memberIds;
+          && request.resource.data.seq == 0 && request.resource.data.km == 0;
         allow update: if boitierValide(request.resource.data)
           && request.resource.data.creeLe == resource.data.creeLe
           && (
             // un membre le renomme
             (membreVehicule() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nom']))
             // le boîtier : envoi suivant, avec exactement les km ajoutés au compteur
-            || (boitierDuVehicule() && request.auth.uid == boitierId
+            || (ceBoitier()
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seq', 'km', 'derniereMaj', 'version'])
               && request.resource.data.seq == resource.data.seq + 1
-              && request.resource.data.km - resource.data.km == kmDe(getAfter(cheminFiche()).data) - kmDe(get(cheminFiche()).data))
+              && request.resource.data.km - resource.data.km
+                == kmFiche(getAfter(/databases/$(database)/documents/vehicules/$(vehiculeId)/donnees/fiche).data)
+                 - kmFiche(get(/databases/$(database)/documents/vehicules/$(vehiculeId)/donnees/fiche).data))
           );
         allow delete: if membreVehicule();
       }
@@ -697,7 +697,7 @@ service cloud.firestore {
         && request.resource.data.boitierUid == null
         && request.resource.data.expire <= request.time.toMillis() + 1800000
         && get(/databases/$(database)/documents/vehicules/$(request.resource.data.vehiculeId)).data.ownerId == request.auth.uid;
-      allow update: if boitier()
+      allow update: if request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'
         && resource.data.boitierUid == null
         && request.time.toMillis() < resource.data.expire
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['boitierUid'])

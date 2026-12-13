@@ -19,12 +19,13 @@ Ce fichier reprend tout le contexte d'une longue conversation avec Claude (claud
    - Après chaque modification des règles, vérifie que ce bloc est identique octet pour octet à la version précédente, par exemple :
      `python3 -c "import subprocess;k='// COMPTES DE POTES';a=subprocess.run(['git','show','HEAD:firestore.rules'],capture_output=True,text=True).stdout;b=open('firestore.rules').read();print('identique' if a.split(k)[1]==b.split(k)[1] else 'MODIFIÉ !')"`
    - Ajoute les nouvelles règles du site Maison **avant** ce bloc.
-2. **Les règles ne se publient pas toutes seules.** Après un changement de `firestore.rules`, dis à Loïck de les copier dans Firebase → Firestore → Règles → Publier.
-3. **Une appli = un dossier**, et le dépôt reste rangé.
-4. **Pensé d'abord pour le téléphone** (iPhone, environ 390 px de large), puis vérifié sur PC. Il y a un thème clair et un thème sombre : `data-theme="sombre"` sur `<html>`.
-5. **Commentaires du code : courts, en français, sans emojis, sans mention d'IA.** Loïck a demandé que le code ne laisse pas voir qu'il a été écrit avec une IA. Pas de mention d'IA non plus dans les messages de commit.
-6. Ne commit ou ne push que si Loïck le demande.
-7. **Ne pas lister les détails à Loïck** : il veut le résultat, ce qu'il doit faire (publier les règles, redéployer le Worker), et ce qui n'a pas pu être vérifié.
+2. **Limite de complexité des règles** : Firebase refuse au-delà d'un certain point (« Ruleset is too complex to compile »), ce que l'émulateur ne détecte pas. Le fichier en est tout près : ajouter le moins de fonctions possible, et dans le bloc `match` qui les utilise.
+3. **Les règles ne se publient pas toutes seules.** Après un changement de `firestore.rules`, dis à Loïck de les copier dans Firebase → Firestore → Règles → Publier.
+4. **Une appli = un dossier**, et le dépôt reste rangé.
+5. **Pensé d'abord pour le téléphone** (iPhone, environ 390 px de large), puis vérifié sur PC. Il y a un thème clair et un thème sombre : `data-theme="sombre"` sur `<html>`.
+6. **Commentaires du code : courts, en français, sans emojis, sans mention d'IA.** Loïck a demandé que le code ne laisse pas voir qu'il a été écrit avec une IA. Pas de mention d'IA non plus dans les messages de commit.
+7. Ne commit ou ne push que si Loïck le demande.
+8. **Ne pas lister les détails à Loïck** : il veut le résultat, ce qu'il doit faire (publier les règles, redéployer le Worker), et ce qui n'a pas pu être vérifié.
 
 ## Architecture
 
@@ -158,16 +159,18 @@ Le programme Arduino (`boitier_km/` : `boitier_km.ino`, `config.h`, `partitions.
 
 Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) compte les km au GPS et les ajoute au compteur du Garage en Wi-Fi. Il n'envoie jamais de position.
 
-- **Compte** : chaque boîtier crée son propre compte Firebase **anonyme** (à activer dans Firebase → Authentication). Dans les règles, `connecte()` exclut les comptes anonymes et `boitier()` les désigne.
+- **Compte** : chaque boîtier crée son propre compte Firebase **anonyme** (à activer dans Firebase → Authentication). Dans les règles, seul le Garage les distingue (`sign_in_provider == 'anonymous'`) : `membreVehicule()` les exclut, `boitierFiche()` et `ceBoitier()` leur donnent leurs seuls droits.
 - **Association** : Garage → Fiche → « Boîtier GPS » → code de 6 caractères dans `appairages/{code}` (15 min). Le boîtier y écrit son uid depuis son portail Wi-Fi `Kilometrage-XXXX` ; le site l'ajoute alors à `memberIds` avec `members[uid] = "boitier-gps"`, crée `vehicules/{id}/boitiers/{uid}` et efface le code (repris au chargement si la page a été fermée).
 - **Envoi** : un seul commit Firestore qui augmente `seq` de la fiche du boîtier et `km` de la fiche du véhicule (précondition `updateTime`) ; les règles exigent `seq + 1`, km strictement croissant, +3000 au plus. Puis `POST /boitier/km` au Worker pour les rappels d'entretien.
 - Les membres `boitier-gps` sont cachés du panneau « Partager » et ne comptent pas comme des personnes dans la suppression de compte.
 - **Arduino** : core esp32 3.x, carte XIAO_ESP32C6, USB CDC On Boot activé, Partition Scheme « Huge APP » ; bibliothèques TinyGPSPlus, WiFiManager (tzapu), ArduinoJson 7. Compilé ici à 1,30 Mo avec le core 3.3.5. Réglages dans `config.h`.
 - Mise à jour par Wi-Fi : document `config/boitier` {version, url}, modifié à la main dans la console.
+- Version 2 (13 décembre 2026) : GPS allumé dès le réveil ; au premier point du trajet, ajout de la distance à vol d'oiseau depuis la dernière position connue (gardée dans le boîtier, jamais envoyée). `GPS_VEILLE_D0` dans `config.h` : 0 si la soudure de D0 touche le bouton RESET (boucle de redémarrage). `SEUIL_MOUVEMENT` passé à 8.
+- Programmer la carte avec « Erase All Flash » désactivé, sinon le boîtier perd son compte et doit être réassocié.
 
 ## Où on en était (12 décembre 2026)
 
-- Boîtier GPS : code du site, règles et Worker dans le dépôt, programme envoyé à Loïck. Boîtier n°1 (voiture) soudé ; programme pas encore téléversé ni testé sur la carte.
+- Boîtier GPS : boîtier n°1 (voiture) en service et associé ; premier trajet : 4 km de moins sur 30 (départ à froid), d'où la version 2, à vérifier sur route. Boîtier n°2 (moto) pas commencé.
 
 - Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
 - Lieu conseillé par celui qui donne la mission : en ligne et validé.
