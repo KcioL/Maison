@@ -170,7 +170,12 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
 
 ## Où on en était (12 décembre 2026)
 
-- Boîtier GPS : boîtier n°1 (voiture) en service et associé ; premier trajet : 4 km de moins sur 30 (départ à froid), d'où la version 2, à vérifier sur route. Boîtier n°2 (moto) pas commencé : même montage que la voiture mais sur batterie seule, sans mesure de tension (Loïck ne veut pas de composant en plus). Prévu quand il sera fabriqué : réveil quotidien « je suis vivant » quand il capte le Wi-Fi, alerte « le boîtier ne répond plus » après 2 jours de silence (cron du Worker), affichage sur le site.
+- Boîtier GPS : boîtier n°1 (voiture) en service et associé ; premier trajet : 4 km de moins sur 30 (départ à froid), d'où la version 2 (rattrapage au démarrage), qui marche.
+  - Calibrage en cours : Loïck envoie ses relevés (compteur et site, début et fin) ; à cumuler ici, sans correction manuelle du site entre deux relevés. Une fois 200 à 300 km cumulés, proposer un coefficient de correction dans le firmware (reflasher avec « Erase All Flash » sur Disabled).
+  - Relevés (compteur / site) :
+    - 62 km / 61 km (aller-retour 2 × 31 km).
+    - 210 544 → 210 614 = 70 km / 68 km (3 trajets dans la journée).
+    - Cumul : 132 km / 129 km, soit environ 2,3 % de moins sur le site. Boîtier n°2 (moto) pas commencé : même montage que la voiture mais sur batterie seule, sans mesure de tension (Loïck ne veut pas de composant en plus). Prévu quand il sera fabriqué : réveil quotidien « je suis vivant » quand il capte le Wi-Fi, alerte « le boîtier ne répond plus » après 2 jours de silence (cron du Worker), affichage sur le site.
 
 - Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
 - Lieu conseillé par celui qui donne la mission : en ligne et validé.
