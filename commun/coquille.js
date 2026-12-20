@@ -55,7 +55,8 @@ function ouvrirMonCompte() {
             <div class="notif-bloc" id="notif-bloc"></div>
             <hr class="separation">
             <div class="compte-actions"><button type="button" class="bouton danger petit" data-action="deconnexion">Se déconnecter</button>
-            <button type="button" class="lien-bouton suppr-lien" data-action="supprimer-compte">Supprimer mon compte…</button></div>`;
+            <button type="button" class="lien-bouton suppr-lien" data-action="supprimer-compte">Supprimer mon compte…</button></div>
+            <a class="lien-legal" href="mentions-legales/">Mentions légales et confidentialité</a>`;
         f.corps.querySelector("form")?.addEventListener("submit", async e => {
             e.preventDefault();
             try { if (await changerNom(e.target.nom.value)) { toast("Prénom enregistré."); dessiner(); } }
@@ -245,6 +246,7 @@ function afficherConnexion() {
                 <button type="button" class="lien-bouton" data-action="basculer">Pas encore de compte ? Créer un compte</button>
                 <button type="button" class="lien-bouton" data-action="oubli">Mot de passe oublié ?</button>
             </div>
+            <a class="lien-legal" href="mentions-legales/">Mentions légales et confidentialité</a>
         </div>`;
     zoneVues.innerHTML = "";
     zoneVues.appendChild(vue);

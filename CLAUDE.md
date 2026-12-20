@@ -11,6 +11,7 @@ Ce fichier reprend tout le contexte d'une longue conversation avec Claude (claud
   - Firestore et Auth (e-mail/mot de passe) seulement.
   - **Pas de Cloud Storage** : les photos sont stockées en data URL (JPEG réduit) dans Firestore.
 - Pas de build, pas de npm : du **JavaScript natif (modules ES)**, HTML et CSS. Le SDK Firebase 10.7.1 se charge depuis `https://www.gstatic.com/firebasejs/10.7.1/...`.
+- **RGPD** : polices (Inter, Atkinson Hyperlegible, Caveat, Oswald) hébergées dans `commun/polices/` (plus de Google Fonts : ne pas en remettre), Leaflet aussi. Page `mentions-legales/index.html` (éditeur particulier non publié, hébergeur GitHub, données, services tiers, suppression du compte), liée depuis l'écran de connexion et « Mon compte » : la mettre à jour si une appli ajoute des données ou un service extérieur.
 
 ## Règles à respecter absolument
 
@@ -99,7 +100,7 @@ Inspirée d'une appli « façon GTA » : on se donne des missions de la vraie vi
   - `reglages/maison` : lat, lng, adresse, `rayon` en km.
 - **Niveaux** : seuil(n) = 50·n·(n−1) XP. Les titres vont de Débutant à Légende de la maison.
 - **Carte** :
-  - Leaflet 1.9.4 (cdnjs), chargée à la demande (`missions/carte.js`), sur les tuiles OpenStreetMap standard.
+  - Leaflet 1.9.4 (hébergé dans `missions/leaflet/`), chargée à la demande (`missions/carte.js`), sur les tuiles OpenStreetMap standard.
   - Le style « arcade » vient d'un filtre CSS sur `.leaflet-tile-pane` (violet, rues claires) et d'épingles néon. Police Oswald.
   - CARTO a été abandonné : il demande désormais une clé.
 - **Lieux** (`missions/lieux.js`) :

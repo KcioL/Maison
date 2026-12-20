@@ -1,23 +1,17 @@
 // Carte (Leaflet + OpenStreetMap), chargée seulement quand on en a besoin
-const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
+// Leaflet 1.9.4 hébergé sur le site
+const LEAFLET = new URL("./leaflet/", import.meta.url).href;
 let chargement = null;
 
 export function chargerLeaflet() {
     if (window.L) return Promise.resolve(window.L);
     if (chargement) return chargement;
-    // police des titres façon jeu
-    if (!document.querySelector("link[data-ms-police]")) {
-        const police = document.createElement("link");
-        police.rel = "stylesheet"; police.dataset.msPolice = "";
-        police.href = "https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap";
-        document.head.appendChild(police);
-    }
     chargement = new Promise((ok, ko) => {
         const css = document.createElement("link");
-        css.rel = "stylesheet"; css.href = LEAFLET + "leaflet.min.css";
+        css.rel = "stylesheet"; css.href = LEAFLET + "leaflet.css";
         document.head.appendChild(css);
         const js = document.createElement("script");
-        js.src = LEAFLET + "leaflet.min.js";
+        js.src = LEAFLET + "leaflet.js";
         js.onload = () => ok(window.L);
         js.onerror = () => { chargement = null; ko(new Error("Carte indisponible")); };
         document.head.appendChild(js);
