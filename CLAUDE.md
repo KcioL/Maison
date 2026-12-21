@@ -178,6 +178,12 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
     - 210 544 → 210 614 = 70 km / 68 km (3 trajets dans la journée).
     - 210 614 → 210 700 = 86 km / 81 km (site 210 612 → 210 693, en supposant aucune correction manuelle entre les deux) : trajets de 2 × 11 km et 2 × 31 km (+ 0,5 km), plus environ 1,5 km non détaillés.
     - Cumul : 218 km / 210 km, soit environ 3,7 % de moins sur le site. L'écart semble grandir avec le nombre de trajets (pertes au démarrage ?) : 1 km pour 2 trajets, 2 km pour 3, 5 km pour 4.
+  - Loïck ne se souvient pas d'avoir corrigé le site à la main entre 210 612 et 210 693 (probablement pas).
+  - Idées pour une version 3, en attente (Loïck veut d'abord d'autres relevés) :
+    - Défaut trouvé dans `trajet()` : le contrôle du rattrapage (`d / millis() < 70 m/s`) calcule la vitesse depuis le réveil et non depuis la mise en veille ; si le boîtier se réveille tard (peu de secousses au départ), tout le rattrapage est jeté. Corriger avec l'heure de mise en veille (horloge RTC conservée en veille profonde, enregistrée dans `dormir()`).
+    - Rattrapage mesuré à vol d'oiseau : le majorer d'environ 20 % pour les virages.
+    - Ensuite seulement, un coefficient général (environ 2 %) d'après de nouveaux relevés faits avec la version 3.
+    - Reflasher avec « Erase All Flash » sur Disabled.
   - Boîtier n°2 (moto) pas commencé : même montage que la voiture mais sur batterie seule, sans mesure de tension (Loïck ne veut pas de composant en plus). Prévu quand il sera fabriqué : réveil quotidien « je suis vivant » quand il capte le Wi-Fi, alerte « le boîtier ne répond plus » après 2 jours de silence (cron du Worker), affichage sur le site.
 
 - Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
