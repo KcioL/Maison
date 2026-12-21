@@ -176,7 +176,9 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
   - Relevés (compteur / site) :
     - 62 km / 61 km (aller-retour 2 × 31 km).
     - 210 544 → 210 614 = 70 km / 68 km (3 trajets dans la journée).
-    - Cumul : 132 km / 129 km, soit environ 2,3 % de moins sur le site. Boîtier n°2 (moto) pas commencé : même montage que la voiture mais sur batterie seule, sans mesure de tension (Loïck ne veut pas de composant en plus). Prévu quand il sera fabriqué : réveil quotidien « je suis vivant » quand il capte le Wi-Fi, alerte « le boîtier ne répond plus » après 2 jours de silence (cron du Worker), affichage sur le site.
+    - 210 614 → 210 700 = 86 km / 81 km (site 210 612 → 210 693, en supposant aucune correction manuelle entre les deux) : trajets de 2 × 11 km et 2 × 31 km (+ 0,5 km), plus environ 1,5 km non détaillés.
+    - Cumul : 218 km / 210 km, soit environ 3,7 % de moins sur le site. L'écart semble grandir avec le nombre de trajets (pertes au démarrage ?) : 1 km pour 2 trajets, 2 km pour 3, 5 km pour 4.
+  - Boîtier n°2 (moto) pas commencé : même montage que la voiture mais sur batterie seule, sans mesure de tension (Loïck ne veut pas de composant en plus). Prévu quand il sera fabriqué : réveil quotidien « je suis vivant » quand il capte le Wi-Fi, alerte « le boîtier ne répond plus » après 2 jours de silence (cron du Worker), affichage sur le site.
 
 - Recherche des lieux de Missions : réglée et validée par Loïck (salles de sport trouvées). On Air (Lons) manque dans OpenStreetMap.
 - Lieu conseillé par celui qui donne la mission : en ligne et validé.
