@@ -166,6 +166,7 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
 - Les membres `boitier-gps` sont cachés du panneau « Partager » et ne comptent pas comme des personnes dans la suppression de compte.
 - **Arduino** : core esp32 3.x, carte XIAO_ESP32C6, USB CDC On Boot activé, Partition Scheme « Huge APP » ; bibliothèques TinyGPSPlus, WiFiManager (tzapu), ArduinoJson 7. Compilé ici à 1,30 Mo avec le core 3.3.5. Réglages dans `config.h`.
 - Mise à jour par Wi-Fi : document `config/boitier` {version, url}, modifié à la main dans la console.
+- Version 3 (24 décembre 2026) : voir « Où on en était ».
 - Version 2 (13 décembre 2026) : GPS allumé dès le réveil ; au premier point du trajet, ajout de la distance à vol d'oiseau depuis la dernière position connue (gardée dans le boîtier, jamais envoyée). `GPS_VEILLE_D0` dans `config.h` : 0 si la soudure de D0 touche le bouton RESET (boucle de redémarrage). `SEUIL_MOUVEMENT` passé à 8.
 - Programmer la carte avec « Erase All Flash » désactivé, sinon le boîtier perd son compte et doit être réassocié.
 
@@ -185,7 +186,8 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
     - 23-24 décembre 2026 : deux allers-retours d'environ 62 km (4 trajets) ; site 210 762 → 210 825 (compteur non relevé) → 210 886 ; compteur 210 889. Soit 126 km / 124 km.
     - Depuis la remise à niveau : 189 km / 186 km (1,6 %), environ 0,5 km perdu par trajet.
   - Cumul de tous les relevés : 407 km / 396 km, soit environ 2,7 % de moins sur le site.
-  - Idées pour une version 3, en attente (Loïck veut d'abord d'autres relevés) :
+  - Version 3 envoyée le 24 décembre 2026 (à flasher par Loïck) : `gareDepuis` (RTC_DATA_ATTR, heure de l'arrêt, posée en fin de trajet seulement) sert au contrôle de vitesse du rattrapage ; rattrapage majoré par `MAJORATION_RATTRAPAGE` 1.2 ; `CORRECTION_DISTANCE` 1.00 dans `config.h` (à régler plus tard) ; message « Rattrapage refusé » sur le moniteur série. Relevés à refaire après la mise à jour.
+  - Idées de la version 3 (faites) :
     - Défaut trouvé dans `trajet()` : le contrôle du rattrapage (`d / millis() < 70 m/s`) calcule la vitesse depuis le réveil et non depuis la mise en veille ; si le boîtier se réveille tard (peu de secousses au départ), tout le rattrapage est jeté. Corriger avec l'heure de mise en veille (horloge RTC conservée en veille profonde, enregistrée dans `dormir()`).
     - Rattrapage mesuré à vol d'oiseau : le majorer d'environ 20 % pour les virages.
     - Ensuite seulement, un coefficient général (environ 2 %) d'après de nouveaux relevés faits avec la version 3.
