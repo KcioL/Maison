@@ -182,7 +182,9 @@ Un boîtier par véhicule (XIAO ESP32-C6, GPS L76K, accéléromètre LIS3DH) com
   - 21 décembre 2026 : Loïck a remis le site à 210 700 km, égal au compteur. Les prochains relevés partent de 210 700 / 210 700.
   - Relevés depuis la remise à niveau (210 700 / 210 700) :
     - 22 décembre 2026 : 210 763 / 210 762 = 63 km / 62 km (un aller-retour, 2 trajets).
-  - Cumul de tous les relevés : 281 km / 272 km, soit environ 3,2 % de moins sur le site.
+    - 23-24 décembre 2026 : deux allers-retours d'environ 62 km (4 trajets) ; site 210 762 → 210 825 (compteur non relevé) → 210 886 ; compteur 210 889. Soit 126 km / 124 km.
+    - Depuis la remise à niveau : 189 km / 186 km (1,6 %), environ 0,5 km perdu par trajet.
+  - Cumul de tous les relevés : 407 km / 396 km, soit environ 2,7 % de moins sur le site.
   - Idées pour une version 3, en attente (Loïck veut d'abord d'autres relevés) :
     - Défaut trouvé dans `trajet()` : le contrôle du rattrapage (`d / millis() < 70 m/s`) calcule la vitesse depuis le réveil et non depuis la mise en veille ; si le boîtier se réveille tard (peu de secousses au départ), tout le rattrapage est jeté. Corriger avec l'heure de mise en veille (horloge RTC conservée en veille profonde, enregistrée dans `dormir()`).
     - Rattrapage mesuré à vol d'oiseau : le majorer d'environ 20 % pour les virages.
